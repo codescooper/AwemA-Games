@@ -15,7 +15,7 @@
 (function (g) {
   g.AWEMA = g.AWEMA || {};
 
-  g.AWEMA.CACHE = "awema-v39";   // ← nom du cache SW : bump à CHAQUE changement de shell
+  g.AWEMA.CACHE = "awema-v40";   // ← nom du cache SW : bump à CHAQUE changement de shell
 
   g.AWEMA.CATEGORIES = [
     { id: "arcade",    label: "Arcade & action",  emoji: "🕹️" },
@@ -125,6 +125,10 @@
       score: null, atelier: null, status: "hub" },
 
     /* ---- Outils (dev) ---- */
+    { id: "sprites", name: "Studio Sprites", emoji: "🎞️", file: "games/sprites.html",
+      category: "outil", theme: "atelier", multiplayer: "none", ws: null,
+      tagline: "Anime tes persos : T-pose → prompts de planches, calibrage des boucles, export prêt à intégrer.",
+      score: null, atelier: null, badge: "NOUVEAU", status: "tool" },
     { id: "prototype", name: "Vérif moteur Lignées", emoji: "🔧", file: "games/prototype.html",
       category: "outil", theme: "classement", multiplayer: "none", ws: null,
       tagline: "Harnais de test du moteur de Lignées (7 contrôles, doit afficher 7/7).",

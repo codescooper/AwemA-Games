@@ -2,6 +2,12 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "arcade",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["tools/serve.mjs", "8780"],
+      "port": 8780
+    },
+    {
       "name": "lignees",
       "runtimeExecutable": "powershell",
       "runtimeArgs": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "C:\\Users\\BEJ technologie\\Documents\\AwemA\\TheGame\\engine\\server.ps1"],

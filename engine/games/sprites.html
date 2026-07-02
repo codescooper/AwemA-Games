@@ -1,0 +1,986 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Studio Sprites — l'animateur AwemA</title>
+<style>
+  :root { color-scheme: dark; --gold:#f0c64a; --fire:#ff7a3c; --ok:#2fd6a6; --card:#1a120b; --bd:#ffffff22; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui,-apple-system,sans-serif; margin:0; min-height:100vh; color:#f3ece0;
+    background: radial-gradient(1100px 600px at 50% -10%, #2a1810, #0c0805 62%); padding:.5rem .75rem 3rem; }
+  a { color:#ffd9a8; }
+  .top { max-width:1120px; margin:0 auto; display:flex; align-items:center; gap:.6rem; flex-wrap:wrap; }
+  .top h1 { font-size:1.15rem; margin:.3rem 0; } .top .sp { flex:1; }
+  .tbtn { font:inherit; color:#fff; background:#ffffff14; border:1px solid #ffffff2e; border-radius:.5rem; padding:.3rem .6rem; cursor:pointer; text-decoration:none; font-size:.82rem; }
+  .tbtn:hover { background:#ffffff24; }
+  .steps { max-width:1120px; margin:.4rem auto .8rem; display:flex; gap:.4rem; flex-wrap:wrap; }
+  .steps button { flex:1; min-width:160px; font:inherit; font-weight:700; font-size:.9rem; color:#f3ece0; background:#ffffff10;
+    border:1px solid var(--bd); border-radius:.7rem; padding:.55rem .6rem; cursor:pointer; }
+  .steps button.on { background:#f0c64a22; border-color:#f0c64a88; color:#ffe9b0; }
+  .wrap { max-width:1120px; margin:0 auto; }
+  section.step { display:none; } section.step.on { display:block; }
+  .card { background:var(--card); border:1px solid var(--bd); border-radius:.9rem; padding:.9rem 1rem; margin-bottom:.8rem; }
+  .card h2 { margin:.1rem 0 .5rem; font-size:1.02rem; color:var(--gold); }
+  .card h3 { margin:.6rem 0 .3rem; font-size:.92rem; }
+  .muted { opacity:.72; font-size:.85rem; }
+  label.f { display:block; font-size:.82rem; opacity:.85; margin:.45rem 0 .15rem; }
+  input[type=text], textarea, select, input[type=number] { font:inherit; color:#f3ece0; background:#0c0805; border:1px solid #ffffff2e; border-radius:.45rem; padding:.35rem .5rem; width:100%; }
+  input[type=number] { width:5.2rem; } select { width:auto; }
+  textarea { resize:vertical; min-height:64px; }
+  .row { display:flex; gap:.6rem; flex-wrap:wrap; align-items:center; }
+  .row > div { flex:0 0 auto; }
+  .grow { flex:1 1 260px !important; }
+  .btn { font:inherit; font-weight:700; color:#0c0805; background:var(--gold); border:0; border-radius:.55rem; padding:.45rem .8rem; cursor:pointer; box-shadow:0 3px 0 #0006; }
+  .btn:active { transform:translateY(2px); box-shadow:none; }
+  .btn.sec { background:#ffffff1c; color:#f3ece0; border:1px solid #ffffff2e; box-shadow:none; }
+  .btn.fire { background:var(--fire); color:#fff; }
+  .btn.mini { padding:.2rem .55rem; font-size:.78rem; font-weight:600; }
+  /* ---- étape 1 : mouvements + prompts ---- */
+  .moves { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:.45rem; }
+  .mv { display:flex; align-items:center; gap:.45rem; background:#ffffff0a; border:1px solid #ffffff17; border-radius:.55rem; padding:.35rem .5rem; font-size:.86rem; }
+  .mv input[type=checkbox] { accent-color:var(--gold); }
+  .mv .nm { flex:1; } .mv input[type=number] { width:3.6rem; padding:.15rem .3rem; font-size:.82rem; }
+  .mv .fp { opacity:.6; font-size:.74rem; }
+  .prompt { background:#0c0805; border:1px solid #ffffff1f; border-radius:.6rem; padding:.6rem .7rem; margin:.6rem 0; }
+  .prompt .ph { display:flex; align-items:center; gap:.5rem; margin-bottom:.35rem; }
+  .prompt .ph b { color:var(--gold); font-size:.9rem; }
+  .prompt pre { margin:0; white-space:pre-wrap; font-family:ui-monospace,Consolas,monospace; font-size:.78rem; line-height:1.45; opacity:.92; user-select:text; }
+  /* ---- étape 2 : calibrage ---- */
+  .cols2 { display:flex; gap:.8rem; align-items:flex-start; flex-wrap:wrap; }
+  .cols2 .left { flex:1 1 300px; min-width:280px; }
+  .cols2 .right { flex:2 1 460px; min-width:300px; }
+  .drop { border:2px dashed #f0c64a66; border-radius:.8rem; padding:1rem; text-align:center; cursor:pointer; font-size:.88rem; }
+  .drop.over { background:#f0c64a18; border-color:var(--gold); }
+  .clips { display:flex; flex-direction:column; gap:.3rem; margin-top:.5rem; }
+  .clip { display:flex; align-items:center; gap:.5rem; background:#ffffff0a; border:1px solid #ffffff17; border-radius:.5rem; padding:.3rem .5rem; cursor:pointer; font-size:.86rem; }
+  .clip.on { border-color:#f0c64a88; background:#f0c64a14; }
+  .clip .nm { flex:1; font-weight:700; } .clip .inf { opacity:.6; font-size:.74rem; }
+  .clip .del { background:none; border:0; color:#ff9c7a; cursor:pointer; font-size:.9rem; }
+  .gr { display:grid; grid-template-columns:auto auto auto; gap:.3rem .7rem; align-items:center; font-size:.82rem; }
+  .gr label { opacity:.8; }
+  canvas.prevC { display:block; width:100%; border-radius:.7rem; background:#0c0805; border:1px solid #ffffff1f; touch-action:none; }
+  .transport { display:flex; gap:.4rem; align-items:center; flex-wrap:wrap; margin:.45rem 0; font-size:.82rem; }
+  .transport .btn { padding:.3rem .6rem; }
+  input[type=range] { accent-color:var(--gold); }
+  #sheetBox { max-height:260px; overflow:auto; border-radius:.6rem; border:1px solid #ffffff1f; background:#0c0805; }
+  #sheetBox canvas { display:block; }
+  .strip { display:flex; gap:.3rem; flex-wrap:wrap; margin-top:.5rem; }
+  .cell { position:relative; border:2px solid #ffffff22; border-radius:.4rem; cursor:pointer; background:
+    repeating-conic-gradient(#3a3a3a 0% 25%, #2a2a2a 0% 50%) 0 0/12px 12px; }
+  .cell.on { border-color:var(--gold); }
+  .cell canvas { display:block; border-radius:.25rem; }
+  .cell .no { position:absolute; top:1px; left:3px; font-size:.68rem; font-weight:800; color:#0c0805; background:var(--gold); border-radius:.5rem; padding:0 .3rem; }
+  /* ---- étape 3 : export ---- */
+  table.ex { border-collapse:collapse; width:100%; font-size:.85rem; }
+  table.ex th, table.ex td { text-align:left; padding:.25rem .5rem; border-bottom:1px solid #ffffff17; }
+  pre.code { background:#0c0805; border:1px solid #ffffff1f; border-radius:.6rem; padding:.6rem .7rem; white-space:pre-wrap;
+    font-family:ui-monospace,Consolas,monospace; font-size:.78rem; line-height:1.45; user-select:text; }
+  .warn { color:#ffb27a; font-size:.82rem; }
+  .okmsg { color:var(--ok); font-size:.82rem; }
+</style>
+<script src="../shared/analytics.js"></script>
+</head>
+<body>
+
+<div class="top">
+  <a class="tbtn" href="../index.html">← La borne</a>
+  <h1>🎞️ Studio Sprites <span class="muted">— anime tes persos, du prompt à l'export</span></h1>
+  <span class="sp"></span>
+</div>
+
+<div class="steps" id="tabs">
+  <button data-s="1" class="on">① Prompts <span class="muted">T-pose → planches</span></button>
+  <button data-s="2">② Boucles <span class="muted">calibrer les animations</span></button>
+  <button data-s="3">③ Export <span class="muted">prêt pour le jeu</span></button>
+</div>
+
+<div class="wrap">
+
+<!-- ======================= ÉTAPE 1 : GÉNÉRATEUR DE PROMPTS ======================= -->
+<section class="step on" id="s1">
+  <div class="card">
+    <h2>Ton personnage</h2>
+    <p class="muted">Décris le héros tel qu'il apparaît sur ton image de référence (T-pose). Cette description est
+      recopiée dans CHAQUE prompt — c'est elle (plus l'image jointe) qui garantit que toutes les planches montrent le même personnage.</p>
+    <label class="f">Description du personnage (colle ici ce qui le définit : peau, cheveux, tenue, accessoires, effets)</label>
+    <textarea id="pDesc" rows="3"></textarea>
+    <div class="row" style="margin-top:.5rem">
+      <div><label class="f">Style graphique</label>
+        <select id="pStyle">
+          <option value="peint">2D peint (contours nets, riche)</option>
+          <option value="pixel">Pixel art 16-bit</option>
+          <option value="flat">Cartoon plat (flat design)</option>
+        </select></div>
+      <div><label class="f">Langue des prompts</label>
+        <select id="pLang"><option value="en">English (recommandé pour les IA d'images)</option><option value="fr">Français</option></select></div>
+      <div><label class="f">Case (px)</label><input type="number" id="pFw" min="32" max="1024" step="16" value="256"></div>
+      <div><label class="f">Colonnes max / rangée</label><input type="number" id="pCols" min="4" max="16" value="12"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Mouvements du plateformer</h2>
+    <p class="muted">Coche les animations à générer et ajuste le nombre d'images. Les décompositions image-par-image
+      suivent les vrais principes d'animation (contact / down / passing / up, anticipation, follow-through…).</p>
+    <div class="moves" id="movesBox"></div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <h2 style="margin:0">Prompts générés</h2><span class="sp" style="flex:1"></span>
+      <button class="btn" id="copyAll">📋 Tout copier</button>
+    </div>
+    <div id="promptsBox"></div>
+  </div>
+</section>
+
+<!-- ======================= ÉTAPE 2 : CALIBREUR DE BOUCLES ======================= -->
+<section class="step" id="s2">
+  <div class="cols2">
+    <div class="left">
+      <div class="card">
+        <h2>Planches importées</h2>
+        <div class="drop" id="drop">⬇️ Dépose ici tes planches PNG<br><span class="muted">(ou clique pour choisir — une planche = une animation)</span></div>
+        <input type="file" id="fileInp" accept="image/png,image/webp,image/jpeg" multiple style="display:none">
+        <div class="clips" id="clipList"></div>
+        <p class="muted" id="persistMsg" style="margin-bottom:0"></p>
+      </div>
+
+      <div class="card" id="gridCard" style="display:none">
+        <h2>Découpage de la grille</h2>
+        <div class="gr">
+          <label>Colonnes</label><input type="number" id="gCols" min="1" max="64" value="12">
+          <button class="btn sec mini" id="gAuto">🪄 Auto-détecter</button>
+          <label>Rangées</label><input type="number" id="gRows" min="1" max="16" value="1"><span></span>
+          <label>Marge X / Y</label><div class="row" style="gap:.3rem"><input type="number" id="gOx" min="0" value="0"><input type="number" id="gOy" min="0" value="0"></div><span></span>
+          <label>Espacement X / Y</label><div class="row" style="gap:.3rem"><input type="number" id="gGx" min="0" value="0"><input type="number" id="gGy" min="0" value="0"></div><span></span>
+        </div>
+        <p class="muted" id="gInfo" style="margin-bottom:0"></p>
+      </div>
+
+      <div class="card" id="clipCard" style="display:none">
+        <h2>Réglages du clip</h2>
+        <label class="f">Nom de l'animation (ex : run, idle, jump…)</label>
+        <input type="text" id="cName">
+        <div class="row" style="margin-top:.4rem">
+          <div><label class="f">Vitesse : <b id="cFpsV">12</b> i/s</label><input type="range" id="cFps" min="1" max="30" value="12" style="width:150px"></div>
+          <div><label class="f">Lecture</label>
+            <select id="cMode"><option value="loop">boucle</option><option value="pingpong">aller-retour</option><option value="once">une fois (tenir la fin)</option></select></div>
+        </div>
+        <div class="row" style="margin-top:.4rem">
+          <div><label class="f">Pivot X : <b id="cPxV">50</b> %</label><input type="range" id="cPx" min="0" max="100" value="50" style="width:130px"></div>
+          <div><label class="f">Pivot Y (sol) : <b id="cPyV">100</b> %</label><input type="range" id="cPy" min="0" max="100" value="100" style="width:130px"></div>
+        </div>
+        <p class="muted" style="margin-bottom:0">Le pivot est le point d'ancrage dans le jeu (pieds = X 50 %, Y ~92-100 %). La croix et la ligne de sol du visualiseur le montrent.</p>
+      </div>
+    </div>
+
+    <div class="right">
+      <div class="card">
+        <h2>Visualiseur</h2>
+        <canvas class="prevC" id="prev" width="640" height="360"></canvas>
+        <div class="transport">
+          <button class="btn mini" id="btnPlay">⏸</button>
+          <button class="btn sec mini" id="btnPrev">⏮</button>
+          <button class="btn sec mini" id="btnNext">⏭</button>
+          <span id="frameInfo" class="muted">—</span>
+          <span style="flex:1"></span>
+          <label>zoom <select id="zoom"><option value="fit">ajusté</option><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option><option value="4">4×</option></select></label>
+          <label>fond <select id="bgSel"><option value="checker">damier</option><option value="#0c0805">nuit</option><option value="#e8e2d4">clair</option><option value="#2f8f4f">vert</option></select></label>
+          <label><input type="checkbox" id="onion"> pelure</label>
+          <label><input type="checkbox" id="flip"> miroir</label>
+        </div>
+      </div>
+      <div class="card" id="framesCard" style="display:none">
+        <h2>Images de la boucle <span class="muted">— clique une case pour l'ajouter/retirer ; l'ordre suit tes clics</span></h2>
+        <div class="row" style="margin-bottom:.4rem">
+          <button class="btn sec mini" id="selAll">Tout (1→N)</button>
+          <button class="btn sec mini" id="selNone">Rien</button>
+          <button class="btn sec mini" id="selRev">Inverser l'ordre</button>
+        </div>
+        <div class="strip" id="strip"></div>
+        <h3>Planche + grille</h3>
+        <div id="sheetBox"><canvas id="sheet"></canvas></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= ÉTAPE 3 : EXPORT ======================= -->
+<section class="step" id="s3">
+  <div class="card">
+    <h2>Exporter le personnage</h2>
+    <div class="row">
+      <div class="grow"><label class="f">Identifiant du personnage (utilisé dans le code du jeu)</label>
+        <input type="text" id="exPerso" value="heros"></div>
+    </div>
+    <h3>Clips prêts</h3>
+    <table class="ex"><thead><tr><th>Animation</th><th>Images</th><th>Vitesse</th><th>Lecture</th><th>Pivot</th></tr></thead><tbody id="exList"></tbody></table>
+    <div class="row" style="margin-top:.7rem">
+      <button class="btn fire" id="exJS">⬇️ Télécharger <span id="exJsName">heros.sprites.js</span> (autonome, images incluses)</button>
+      <button class="btn sec" id="exJSON">⬇️ Manifeste .json seul</button>
+      <span id="exMsg"></span>
+    </div>
+    <p class="muted">Le fichier <code>.sprites.js</code> est un <b>script classique</b> avec les images en base64 :
+      il s'intègre tel quel dans un jeu AwemA (1 fichier, double-clic <code>file://</code>, hors-ligne). Le manifeste
+      .json décrit les grilles sans embarquer les images (pour un pipeline externe).</p>
+  </div>
+  <div class="card">
+    <div class="row"><h2 style="margin:0">Intégration dans le jeu</h2><span style="flex:1"></span>
+      <button class="btn sec mini" id="copySnip">📋 Copier</button></div>
+    <pre class="code" id="exSnip"></pre>
+  </div>
+</section>
+
+</div>
+
+<script>
+/* ============================================================================
+   Studio Sprites — outil AwemA (AGPL-3.0).
+   ① T-pose → prompts de planches d'animation (principes d'animation réels)
+   ② visualiseur / calibreur de boucles (grille, sélection, fps, pivot)
+   ③ export : script classique autonome (base64) + manifeste JSON.
+   Contraintes borne : fichier autonome file://, script classique, 0 dépendance.
+   ========================================================================== */
+
+/* ===== RUNTIME PARTAGÉ (la préview utilise EXACTEMENT ce qui est exporté) =====
+   Fonction autonome (aucune capture) : son source est recopié tel quel dans
+   l'export .sprites.js via toString(). def = { clips:{ nom:{src|img,w,h,frames,fps,mode,pivot} } } */
+function AWEMA_SPRITE_RUNTIME(def) {
+  var imgs = {};
+  for (var k in def.clips) (function (k) {
+    var c = def.clips[k];
+    if (c.img) imgs[k] = c.img;
+    else { var im = new Image(); im.src = c.src; imgs[k] = im; }
+  })(k);
+  var cur = null, t = 0, done = false;
+  function idx(c, tt) {
+    var n = c.frames.length; if (!n) return 0;
+    var i = Math.floor(tt * c.fps);
+    if (c.mode === "once") { if (i >= n) { done = true; return n - 1; } return i; }
+    if (c.mode === "pingpong") { var p = n > 1 ? 2 * n - 2 : 1; var j = i % p; return j < n ? j : p - j; }
+    return i % n;
+  }
+  return {
+    set: function (name, restart) { if (cur === name && !restart) return; cur = name; t = 0; done = false; },
+    clip: function () { return cur; },
+    isDone: function () { return done; },
+    frame: function () { var c = def.clips[cur]; return c ? idx(c, t) : 0; },
+    update: function (dt) { t += dt || 0; },
+    draw: function (ctx, x, y, o) {
+      o = o || {};
+      var c = def.clips[cur]; if (!c) return;
+      var im = imgs[cur]; if (!im || !im.complete || !im.naturalWidth) return;
+      var f = c.frames[idx(c, t)], s = o.scale || 1;
+      var pxn = c.pivot ? c.pivot[0] : 0.5, pyn = c.pivot ? c.pivot[1] : 1;
+      ctx.save();
+      ctx.translate(x, y);
+      if (o.flipX) ctx.scale(-1, 1);
+      if (o.alpha != null) ctx.globalAlpha = o.alpha;
+      if (o.smooth != null) ctx.imageSmoothingEnabled = o.smooth;
+      ctx.drawImage(im, f[0], f[1], c.w, c.h, -pxn * c.w * s, -pyn * c.h * s, c.w * s, c.h * s);
+      ctx.restore();
+    }
+  };
+}
+
+/* ============================ BIBLIOTHÈQUE DES MOUVEMENTS ====================
+   Chaque mouvement : nb d'images conseillé, vitesse, mode de lecture, et des
+   PHASES pondérées (w) réparties sur N images → décomposition image-par-image. */
+var MOVES = [
+  { id: "idle", nom: "Repos (idle)", frames: 6, fps: 8, mode: "loop", def: true,
+    tFr: "CYCLE DE REPOS", tEn: "IDLE CYCLE",
+    ph: [
+      { w: 1, fr: "debout détendu, poids réparti sur les deux pieds, bras souples le long du corps", en: "standing relaxed, weight on both feet, arms loose at the sides" },
+      { w: 1, fr: "inspiration : la cage thoracique se soulève, les épaules montent de 1–2 px", en: "breathing in: chest rises, shoulders lift by 1–2 px" },
+      { w: 1, fr: "sommet de la respiration, menton très légèrement relevé", en: "top of the breath, chin slightly raised" },
+      { w: 1, fr: "expiration : la poitrine redescend doucement", en: "breathing out: chest gently drops" },
+      { w: 1, fr: "léger affaissement, les épaules retombent", en: "slight settle, shoulders drop back down" },
+      { w: 1, fr: "retour exact vers la pose de l'image 1 (raccord de boucle)", en: "returning exactly toward frame 1 pose (loop seam)" }] },
+  { id: "run", nom: "Course (run)", frames: 12, fps: 24, mode: "loop", def: true,
+    tFr: "CYCLE DE COURSE", tEn: "RUN CYCLE",
+    ph: [
+      { w: 1, fr: "CONTACT — le talon de la jambe DROITE touche le sol devant, jambe gauche tendue derrière, bras opposés aux jambes", en: "CONTACT — RIGHT heel strikes the ground ahead, left leg trailing behind, arms opposite to legs" },
+      { w: 1, fr: "DOWN — compression : genou avant fléchi, le corps au plus BAS du cycle, tête qui descend", en: "DOWN — compression: front knee bends, body at its LOWEST point, head dips" },
+      { w: 1, fr: "PASSING — la jambe arrière passe sous le corps, buste qui remonte", en: "PASSING — back leg swings under the body, torso rising" },
+      { w: 1, fr: "UP — extension : le pied pousse le sol, corps au plus HAUT, foulée qui s'ouvre", en: "UP — push-off: foot drives off the ground, body at its HIGHEST, stride opening" },
+      { w: 1, fr: "SUSPENSION — les deux pieds quittent le sol, moment aérien de la foulée", en: "AIRBORNE — both feet off the ground, flight moment of the stride" },
+      { w: 1, fr: "RETOMBÉE — la jambe GAUCHE s'allonge vers l'avant pour préparer son contact", en: "DESCENT — LEFT leg reaches forward to prepare its contact" },
+      { w: 1, fr: "CONTACT (côté opposé) — le talon GAUCHE touche le sol, mêmes règles que l'image 1 jambes inversées", en: "CONTACT (opposite side) — LEFT heel strikes, mirror of frame 1 with legs swapped" },
+      { w: 1, fr: "DOWN (côté opposé) — compression, corps au plus bas", en: "DOWN (opposite side) — compression, lowest body position" },
+      { w: 1, fr: "PASSING (côté opposé) — la jambe droite passe sous le corps", en: "PASSING (opposite side) — right leg swings under the body" },
+      { w: 1, fr: "UP (côté opposé) — poussée, corps au plus haut", en: "UP (opposite side) — push-off, highest body position" },
+      { w: 1, fr: "SUSPENSION (côté opposé) — foulée aérienne", en: "AIRBORNE (opposite side) — flight moment" },
+      { w: 1, fr: "RETOMBÉE — la jambe droite revient vers l'avant : l'image 12 s'enchaîne EXACTEMENT sur l'image 1", en: "DESCENT — right leg reaches forward again: frame 12 flows EXACTLY back into frame 1" }] },
+  { id: "walk", nom: "Marche (walk)", frames: 8, fps: 12, mode: "loop", def: false,
+    tFr: "CYCLE DE MARCHE", tEn: "WALK CYCLE",
+    ph: [
+      { w: 1, fr: "CONTACT — talon droit posé devant, orteils relevés, bras gauche en avant", en: "CONTACT — right heel down in front, toes up, left arm forward" },
+      { w: 1, fr: "DOWN — le poids passe sur le pied avant, genoux légèrement fléchis", en: "DOWN — weight shifts onto the front foot, knees slightly bent" },
+      { w: 1, fr: "PASSING — la jambe arrière passe sous le corps, tête au plus haut", en: "PASSING — back leg passes under the body, head at its highest" },
+      { w: 1, fr: "UP — l'arrière-pied pousse, la foulée s'ouvre", en: "UP — back foot pushes off, stride opens" },
+      { w: 1, fr: "CONTACT côté opposé — talon gauche devant, bras droit en avant", en: "CONTACT opposite side — left heel forward, right arm forward" },
+      { w: 1, fr: "DOWN côté opposé", en: "DOWN opposite side" },
+      { w: 1, fr: "PASSING côté opposé", en: "PASSING opposite side" },
+      { w: 1, fr: "UP côté opposé — raccord parfait vers l'image 1", en: "UP opposite side — seamless return to frame 1" }] },
+  { id: "jump", nom: "Saut — montée (jump)", frames: 4, fps: 12, mode: "once", def: true,
+    tFr: "SAUT (PHASE MONTANTE)", tEn: "JUMP (RISING PHASE)",
+    ph: [
+      { w: 1, fr: "ANTICIPATION — accroupi profond, bras tirés en arrière, regard vers le haut", en: "ANTICIPATION — deep crouch, arms pulled back, eyes up" },
+      { w: 1, fr: "POUSSÉE — extension explosive des jambes, bras projetés vers le haut", en: "LAUNCH — explosive leg extension, arms thrown upward" },
+      { w: 1, fr: "ENVOL — corps étiré vers le haut, jambes qui se replient légèrement", en: "RISE — body stretched upward, legs starting to tuck" },
+      { w: 1, fr: "APEX — pose de sommet, corps légèrement groupé, étoffe et cheveux en apesanteur (cette image sera TENUE tant que le personnage monte)", en: "APEX — peak pose, slightly tucked, cloth and hair weightless (this frame will be HELD while ascending)" }] },
+  { id: "fall", nom: "Chute (fall)", frames: 4, fps: 10, mode: "loop", def: true,
+    tFr: "CHUTE (PHASE DESCENDANTE)", tEn: "FALL (DESCENDING PHASE)",
+    ph: [
+      { w: 1, fr: "bascule : le buste passe légèrement en avant, bras qui s'écartent", en: "tipping point: torso leans slightly forward, arms spreading" },
+      { w: 1, fr: "chute installée : bras vers le haut, jambes semi-fléchies, étoffe et cheveux soufflés vers le HAUT", en: "settled fall: arms up, legs half-bent, cloth and hair blown UPWARD" },
+      { w: 1, fr: "léger flottement du buste et des jambes", en: "slight floating oscillation of torso and legs" },
+      { w: 1, fr: "retour proche de la pose 2 : boucle de flottement discrète", en: "back near pose 2: subtle floating loop" }] },
+  { id: "land", nom: "Atterrissage (land)", frames: 4, fps: 14, mode: "once", def: true,
+    tFr: "ATTERRISSAGE", tEn: "LANDING",
+    ph: [
+      { w: 1, fr: "IMPACT — les deux pieds touchent, genoux qui plient fort, bras devant en équilibre", en: "IMPACT — both feet touch down, knees bending hard, arms forward for balance" },
+      { w: 1, fr: "COMPRESSION MAX — accroupi profond, nuage de poussière discret aux pieds", en: "MAX SQUASH — deep crouch, subtle dust puff at the feet" },
+      { w: 1, fr: "RÉCUPÉRATION — le corps se redresse", en: "RECOVERY — body straightens up" },
+      { w: 1, fr: "retour à la pose de repos (raccord avec le cycle idle)", en: "back to the rest pose (matches the idle cycle)" }] },
+  { id: "doublejump", nom: "Double saut (vrille)", frames: 6, fps: 14, mode: "once", def: false,
+    tFr: "DOUBLE SAUT (SALTO AVANT)", tEn: "DOUBLE JUMP (FRONT FLIP)",
+    ph: [
+      { w: 1, fr: "nouvelle impulsion en plein vol, genoux qui remontent fort", en: "second impulse mid-air, knees driving up hard" },
+      { w: 1, fr: "début de rotation avant, corps qui se groupe", en: "front rotation starts, body tucking" },
+      { w: 1, fr: "salto groupé — tête en bas, silhouette compacte", en: "tucked flip — head down, compact silhouette" },
+      { w: 1, fr: "fin de rotation, le corps se déplie", en: "rotation ending, body unfolding" },
+      { w: 1, fr: "corps réaligné, bras en équilibre", en: "body realigned, arms balancing" },
+      { w: 1, fr: "raccord vers la pose de chute (fall)", en: "blends into the fall pose" }] },
+  { id: "dash", nom: "Ruée (dash)", frames: 4, fps: 16, mode: "once", def: false,
+    tFr: "RUÉE (DASH)", tEn: "DASH",
+    ph: [
+      { w: 1, fr: "ANTICIPATION courte — buste incliné, jambe arrière armée", en: "short ANTICIPATION — torso leaning, back leg loaded" },
+      { w: 1, fr: "RUÉE — corps quasi horizontal projeté en avant, traînée de vitesse derrière", en: "BURST — body near-horizontal thrown forward, speed trail behind" },
+      { w: 1, fr: "pleine vitesse — silhouette étirée (léger smear accepté)", en: "full speed — stretched silhouette (slight smear allowed)" },
+      { w: 1, fr: "décélération, le corps se redresse", en: "deceleration, body straightening" }] },
+  { id: "wallslide", nom: "Glissade murale", frames: 3, fps: 8, mode: "loop", def: false,
+    tFr: "GLISSADE LE LONG D'UN MUR", tEn: "WALL SLIDE",
+    ph: [
+      { w: 1, fr: "plaqué contre un mur situé DANS SON DOS à droite : une main en appui contre la paroi, genoux fléchis, regard vers le bas", en: "pressed against a wall BEHIND him on the right: one hand braced on the wall, knees bent, looking down" },
+      { w: 1, fr: "friction — cheveux et étoffe remontent, petites particules à la main d'appui", en: "friction — hair and cloth drift upward, small particles at the braced hand" },
+      { w: 1, fr: "légère oscillation du corps (boucle discrète)", en: "slight body oscillation (subtle loop)" }] },
+  { id: "climb", nom: "Escalade (climb)", frames: 6, fps: 10, mode: "loop", def: false,
+    tFr: "ESCALADE (ÉCHELLE / LIANE)", tEn: "CLIMB (LADDER / VINE)",
+    ph: [
+      { w: 1, fr: "la main droite saisit plus haut, genou gauche qui remonte", en: "right hand grabs higher, left knee driving up" },
+      { w: 1, fr: "traction du bras droit, le corps monte", en: "right arm pulls, body rises" },
+      { w: 1, fr: "passage — corps centré, les deux mains en prise", en: "passing — body centered, both hands gripping" },
+      { w: 1, fr: "la main gauche saisit plus haut, genou droit qui remonte", en: "left hand grabs higher, right knee driving up" },
+      { w: 1, fr: "traction du bras gauche", en: "left arm pulls" },
+      { w: 1, fr: "passage — raccord parfait vers l'image 1", en: "passing — seamless return to frame 1" }] },
+  { id: "crouch", nom: "Accroupi (crouch)", frames: 3, fps: 12, mode: "once", def: false,
+    tFr: "S'ACCROUPIR", tEn: "CROUCH",
+    ph: [
+      { w: 1, fr: "flexion rapide des genoux, buste qui se penche", en: "quick knee bend, torso leaning" },
+      { w: 1, fr: "accroupi aux trois quarts", en: "three-quarters down" },
+      { w: 1, fr: "pose accroupie STABLE (image tenue tant que la touche est enfoncée)", en: "STABLE crouch pose (frame held while the key is pressed)" }] },
+  { id: "attack", nom: "Attaque (coup de poing)", frames: 6, fps: 18, mode: "once", def: true,
+    tFr: "ATTAQUE — COUP DE POING", tEn: "ATTACK — PUNCH",
+    ph: [
+      { w: 1, fr: "ANTICIPATION — le poing part en ARRIÈRE, buste en torsion, jambes ancrées au sol", en: "ANTICIPATION — fist pulls BACK, torso twisting, legs planted" },
+      { w: 1, fr: "ARMÉ MAX — épaule chargée, l'énergie du poing gonfle (lueur plus intense)", en: "FULLY LOADED — shoulder cocked, fist energy swelling (glow intensifies)" },
+      { w: 1, fr: "FRAPPE — bras détendu à pleine extension vers l'avant, effet projeté, smear léger autorisé", en: "STRIKE — arm snaps to full forward extension, energy trailing, slight smear allowed" },
+      { w: 1, fr: "IMPACT — poing tendu, éclat d'énergie au point de contact", en: "IMPACT — fist extended, energy burst at the contact point" },
+      { w: 1, fr: "FOLLOW-THROUGH — le corps continue le mouvement, l'effet se dissipe", en: "FOLLOW-THROUGH — body carries the motion, the effect dissipates" },
+      { w: 1, fr: "RETOUR — garde de combat, raccord vers le cycle idle", en: "RECOVER — back to fighting stance, blends into the idle cycle" }] },
+  { id: "hurt", nom: "Touché (hurt)", frames: 3, fps: 12, mode: "once", def: true,
+    tFr: "TOUCHÉ (DÉGÂTS)", tEn: "HURT (TAKING DAMAGE)",
+    ph: [
+      { w: 1, fr: "IMPACT — tête et buste rejetés en arrière, grimace", en: "IMPACT — head and torso snapped back, wincing" },
+      { w: 1, fr: "recul d'un demi-pas, bras qui protègent", en: "half-step recoil, arms shielding" },
+      { w: 1, fr: "récupération — le corps se réaligne", en: "recovery — body realigning" }] },
+  { id: "death", nom: "KO (death)", frames: 8, fps: 12, mode: "once", def: true,
+    tFr: "MISE HORS COMBAT (KO)", tEn: "DEFEAT (KO)",
+    ph: [
+      { w: 1, fr: "impact fort : le corps se plie en deux", en: "heavy hit: body folds" },
+      { w: 1, fr: "titubation vers l'arrière", en: "staggering backward" },
+      { w: 1, fr: "un genou à terre", en: "one knee hits the ground" },
+      { w: 1, fr: "la main cherche un appui au sol", en: "hand reaching for the ground" },
+      { w: 1, fr: "le bras cède", en: "the arm gives way" },
+      { w: 1, fr: "le corps bascule sur le côté", en: "body tips over sideways" },
+      { w: 1, fr: "allongé au sol, dernier soubresaut", en: "lying on the ground, final twitch" },
+      { w: 1, fr: "immobile au sol (image finale TENUE)", en: "motionless on the ground (final frame HELD)" }] },
+  { id: "push", nom: "Pousser (push)", frames: 6, fps: 10, mode: "loop", def: false,
+    tFr: "POUSSER UN OBJET LOURD", tEn: "PUSHING A HEAVY OBJECT",
+    ph: [
+      { w: 1, fr: "penché en avant, les deux mains posées sur l'objet (hors cadre à droite), jambe arrière tendue", en: "leaning forward, both hands on the object (off-frame to the right), back leg extended" },
+      { w: 1, fr: "poussée — la jambe arrière s'étend, épaules engagées", en: "push — back leg extends, shoulders engaged" },
+      { w: 1, fr: "pas glissé — le pied arrière avance", en: "shuffle step — back foot slides forward" },
+      { w: 1, fr: "nouvel appui, l'autre jambe prend le relais", en: "new stance, the other leg takes over" },
+      { w: 1, fr: "poussée côté opposé", en: "push, opposite side" },
+      { w: 1, fr: "pas glissé — raccord vers l'image 1", en: "shuffle step — seamless return to frame 1" }] },
+  { id: "victory", nom: "Victoire (celebrate)", frames: 8, fps: 12, mode: "once", def: false,
+    tFr: "CÉLÉBRATION DE VICTOIRE", tEn: "VICTORY CELEBRATION",
+    ph: [
+      { w: 1, fr: "redressement fier, poitrine ouverte", en: "proud straightening, chest open" },
+      { w: 2, fr: "le poing se lève vers le ciel", en: "fist rising to the sky" },
+      { w: 2, fr: "petit saut de joie, les deux pieds quittent le sol", en: "small joyful hop, both feet leaving the ground" },
+      { w: 1, fr: "réception souple", en: "soft landing" },
+      { w: 2, fr: "pose finale tenue : poing au ciel, grand sourire", en: "held final pose: fist to the sky, wide grin" }] }
+];
+
+var STYLES = {
+  peint: { fr: "Style 2D peint « jeu vidéo » : formes lisibles, contours sombres nets, couleurs riches et saturées, lumière chaude, rendu soigné type production indé.",
+           en: "Painted 2D video-game art style: readable shapes, clean dark outlines, rich saturated colors, warm lighting, polished indie-production look." },
+  pixel: { fr: "Pixel art 16-bit : pixels nets et alignés, palette limitée et cohérente, contours foncés de 1 px, aucun anti-aliasing flou.",
+           en: "16-bit pixel art: crisp aligned pixels, limited consistent palette, 1-px dark outlines, no blurry anti-aliasing." },
+  flat:  { fr: "Cartoon plat (flat design) : aplats de couleurs francs, contours épais réguliers, formes simples et expressives.",
+           en: "Flat cartoon style: bold solid color fills, thick even outlines, simple expressive shapes." }
+};
+
+var DEFAULT_DESC = "Jeune héros africain athlétique, torse nu, peau brun foncé, cheveux crépus noirs ; short-pagne brun terre retenu par une ceinture d'étoffe ; larges bracelets, brassards et anneaux DORÉS aux bras et aux chevilles ; le poing droit enveloppé d'une lueur de braise dorée (feu magique) ; expression déterminée.";
+
+/* ================================ ÉTAT ==================================== */
+var LS_KEY = "awema_sprites_v1";
+var P = {
+  desc: DEFAULT_DESC, style: "peint", lang: "en", fw: 256, maxCols: 12,
+  moves: {},            // surcharges { id: {on, n} }
+  perso: "heros",
+  clips: [],            // { id, name, src, iw, ih, cols, rows, ox, oy, gx, gy, sel:[], fps, mode, px, py }
+  cur: -1
+};
+MOVES.forEach(function (m) { P.moves[m.id] = { on: m.def, n: m.frames }; });
+
+var $ = function (id) { return document.getElementById(id); };
+var saveTimer = null;
+function saveP() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(function () {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(P)); $("persistMsg").textContent = ""; }
+    catch (e) { // quota (images lourdes) → on sauve la config sans les images
+      try {
+        var light = JSON.parse(JSON.stringify(P));
+        light.clips.forEach(function (c) { c.src = null; });
+        localStorage.setItem(LS_KEY, JSON.stringify(light));
+        $("persistMsg").textContent = "⚠️ Planches trop lourdes pour la sauvegarde locale : les réglages sont gardés, redépose les PNG à la prochaine session.";
+      } catch (e2) {}
+    }
+  }, 400);
+}
+function loadP() {
+  try {
+    var raw = localStorage.getItem(LS_KEY); if (!raw) return;
+    var s = JSON.parse(raw);
+    ["desc", "style", "lang", "fw", "maxCols", "perso", "cur"].forEach(function (k) { if (s[k] != null) P[k] = s[k]; });
+    if (s.moves) for (var k in s.moves) if (P.moves[k]) P.moves[k] = s.moves[k];
+    if (Array.isArray(s.clips)) P.clips = s.clips.filter(function (c) { return c && c.name; });
+    P.clips = P.clips.filter(function (c) { return c.src; });   // les images non sauvées ne sont pas restaurables
+    if (P.cur >= P.clips.length) P.cur = P.clips.length - 1;
+  } catch (e) {}
+}
+
+/* ====================== ÉTAPE 1 : GÉNÉRATEUR DE PROMPTS =================== */
+function ranges(N, phases) {
+  var tw = 0; phases.forEach(function (p) { tw += (p.w || 1); });
+  var out = [], acc = 0, prev = 0;
+  for (var i = 0; i < phases.length; i++) {
+    acc += (phases[i].w || 1);
+    var end = Math.round(acc / tw * N);
+    if (end <= prev) continue;                    // N trop petit → phases fusionnées
+    out.push({ a: prev + 1, b: end, ph: phases[i] });
+    prev = end;
+  }
+  if (out.length) out[out.length - 1].b = N;
+  return out;
+}
+
+function buildPrompt(m, n) {
+  var L = P.lang, W = P.fw, H = P.fw;
+  var cols = Math.min(n, P.maxCols), rows = Math.ceil(n / cols);
+  var fr = L === "fr";
+  var lines = [];
+  lines.push(STYLES[P.style][L]);
+  lines.push(fr
+    ? "Planche de sprites (sprite sheet) pour un jeu de plateforme 2D — " + m.tFr + " (" + n + " images)."
+    : "Sprite sheet for a 2D platformer game — " + m.tEn + " (" + n + " frames).");
+  lines.push(fr
+    ? "Personnage : EXACTEMENT le même que sur l'image de référence jointe (T-pose) — même design, mêmes couleurs, mêmes proportions. " + P.desc
+    : "Character: EXACTLY the same as in the attached reference image (T-pose) — same design, same colors, same proportions. " + P.desc);
+  lines.push(fr
+    ? "Mise en page : " + (rows > 1 ? "grille de " + cols + " colonnes × " + rows + " rangées" : "une seule rangée horizontale de " + n + " cases") +
+      ", cases égales de " + W + "×" + H + " px (planche totale " + (cols * W) + "×" + (rows * H) + " px). Fond 100 % TRANSPARENT (canal alpha). " +
+      "Vue de profil, personnage tourné vers la DROITE, centré dans chaque case, pieds alignés sur une même ligne de sol à ≈92 % de la hauteur de case. " +
+      "Échelle, palette et éclairage STRICTEMENT identiques d'une case à l'autre."
+    : "Layout: " + (rows > 1 ? "a grid of " + cols + " columns × " + rows + " rows" : "a single horizontal row of " + n + " cells") +
+      ", equal cells of " + W + "×" + H + " px (full sheet " + (cols * W) + "×" + (rows * H) + " px). 100% TRANSPARENT background (alpha channel). " +
+      "Side view, character facing RIGHT, centered in each cell, feet aligned on the same ground line at ≈92% of the cell height. " +
+      "STRICTLY identical scale, palette and lighting across all cells.");
+  lines.push(fr ? "Décomposition image par image :" : "Frame-by-frame breakdown:");
+  ranges(n, m.ph).forEach(function (r) {
+    var lab = r.a === r.b ? (fr ? "image " + r.a : "frame " + r.a) : (fr ? "images " + r.a + "–" + r.b : "frames " + r.a + "–" + r.b);
+    lines.push(" — " + lab + " : " + r.ph[L]);
+  });
+  if (m.mode === "loop" || m.mode === "pingpong")
+    lines.push(fr ? "La boucle doit être PARFAITE : la dernière image s'enchaîne naturellement sur la première, sans à-coup."
+                  : "The loop must be PERFECT: the last frame flows naturally back into the first one, with no visible pop.");
+  else
+    lines.push(fr ? "Animation jouée UNE seule fois : la dernière image doit être une pose stable, tenable à l'écran."
+                  : "This animation plays ONCE: the last frame must be a stable pose that can be held on screen.");
+  lines.push(fr ? "À exclure absolument : texte, numéros, étiquettes, lignes de grille, fond ou décor, ombre portée au sol, effets en dehors du personnage."
+                : "Strictly exclude: text, numbers, labels, grid lines, background or scenery, drop shadow on the ground, effects outside the character.");
+  return lines.join("\n");
+}
+
+function buildBrief() {
+  return P.lang === "fr"
+    ? "BRIEF GÉNÉRAL (à rappeler à chaque génération) :\n" +
+      "• Joins TOUJOURS l'image de référence du personnage (T-pose) à la demande.\n" +
+      "• Génère UN mouvement par planche, un à la fois.\n" +
+      "• Si ton outil le permet, réutilise le même seed / la même session d'une planche à l'autre.\n" +
+      "• Vérifie à réception : même visage, mêmes couleurs, même échelle, fond transparent, cases régulières."
+    : "GENERAL BRIEF (repeat with every generation):\n" +
+      "• ALWAYS attach the character reference image (T-pose) to the request.\n" +
+      "• Generate ONE movement per sheet, one at a time.\n" +
+      "• If your tool allows it, reuse the same seed / session from one sheet to the next.\n" +
+      "• Check on delivery: same face, same colors, same scale, transparent background, evenly sized cells.";
+}
+
+function renderMoves() {
+  var box = $("movesBox"); box.innerHTML = "";
+  MOVES.forEach(function (m) {
+    var st = P.moves[m.id];
+    var d = document.createElement("label"); d.className = "mv";
+    d.innerHTML = '<input type="checkbox" ' + (st.on ? "checked" : "") + '> <span class="nm">' + m.nom +
+      '</span> <input type="number" min="2" max="24" value="' + st.n + '"> <span class="fp">img · ' + m.fps + ' i/s</span>';
+    var cb = d.querySelector("input[type=checkbox]"), nb = d.querySelector("input[type=number]");
+    cb.addEventListener("change", function () { st.on = cb.checked; renderPrompts(); saveP(); });
+    nb.addEventListener("change", function () { st.n = Math.max(2, Math.min(24, +nb.value || m.frames)); renderPrompts(); saveP(); });
+    box.appendChild(d);
+  });
+}
+
+function copyText(txt, btn) {
+  function done() { if (btn) { var o = btn.textContent; btn.textContent = "✓ copié"; setTimeout(function () { btn.textContent = o; }, 1200); } }
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, function () { fallback(); });
+  else fallback();
+  function fallback() {
+    var ta = document.createElement("textarea"); ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); done(); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+}
+
+function renderPrompts() {
+  var box = $("promptsBox"); box.innerHTML = "";
+  var brief = document.createElement("div"); brief.className = "prompt";
+  brief.innerHTML = '<div class="ph"><b>📌 Brief de cohérence</b><span style="flex:1"></span><button class="btn sec mini">📋 Copier</button></div><pre></pre>';
+  brief.querySelector("pre").textContent = buildBrief();
+  brief.querySelector("button").addEventListener("click", function () { copyText(buildBrief(), this); });
+  box.appendChild(brief);
+  MOVES.forEach(function (m) {
+    var st = P.moves[m.id]; if (!st.on) return;
+    var txt = buildPrompt(m, st.n);
+    var d = document.createElement("div"); d.className = "prompt";
+    d.innerHTML = '<div class="ph"><b>' + m.nom + " — " + st.n + ' images</b><span style="flex:1"></span><button class="btn sec mini">📋 Copier</button></div><pre></pre>';
+    d.querySelector("pre").textContent = txt;
+    d.querySelector("button").addEventListener("click", function () { copyText(txt, this); });
+    box.appendChild(d);
+  });
+}
+
+$("copyAll").addEventListener("click", function () {
+  var all = [buildBrief()];
+  MOVES.forEach(function (m) { var st = P.moves[m.id]; if (st.on) all.push("========== " + m.nom.toUpperCase() + " ==========\n" + buildPrompt(m, st.n)); });
+  copyText(all.join("\n\n"), this);
+  if (typeof window.track === "function") try { window.track("sprites_prompts_copy"); } catch (e) {}
+});
+
+["pDesc", "pStyle", "pLang", "pFw", "pCols"].forEach(function (id) {
+  $(id).addEventListener("input", function () {
+    P.desc = $("pDesc").value; P.style = $("pStyle").value; P.lang = $("pLang").value;
+    P.fw = Math.max(32, +$("pFw").value || 256); P.maxCols = Math.max(4, +$("pCols").value || 12);
+    renderPrompts(); saveP();
+  });
+});
+
+/* ====================== ÉTAPE 2 : CALIBREUR DE BOUCLES ==================== */
+var IMGS = {};          // id de clip → Image (mémoire, jamais sérialisé)
+function clipImg(c) {
+  if (IMGS[c.id] && IMGS[c.id].src === c.src) return IMGS[c.id];
+  if (!c.src) return null;
+  var im = new Image(); im.src = c.src; IMGS[c.id] = im;
+  im.onload = function () { renderSheet(); renderStrip(); };
+  return im;
+}
+function cellSize(c) {
+  var fw = Math.max(1, Math.floor((c.iw - c.ox - c.gx * (c.cols - 1)) / c.cols));
+  var fh = Math.max(1, Math.floor((c.ih - c.oy - c.gy * (c.rows - 1)) / c.rows));
+  return { w: fw, h: fh };
+}
+function cellRect(c, i) {
+  var s = cellSize(c);
+  return { x: c.ox + (i % c.cols) * (s.w + c.gx), y: c.oy + Math.floor(i / c.cols) * (s.h + c.gy), w: s.w, h: s.h };
+}
+function curClip() { return P.cur >= 0 ? P.clips[P.cur] : null; }
+
+function guessMove(name) {
+  var n = (name || "").toLowerCase();
+  for (var i = 0; i < MOVES.length; i++) if (n.indexOf(MOVES[i].id) !== -1) return MOVES[i];
+  return null;
+}
+
+function addFiles(files) {
+  Array.prototype.forEach.call(files, function (f) {
+    if (!/image\//.test(f.type)) return;
+    var rd = new FileReader();
+    rd.onload = function () {
+      var im = new Image();
+      im.onload = function () {
+        var name = f.name.replace(/\.[^.]+$/, "").toLowerCase().replace(/[^a-z0-9_-]+/g, "_");
+        var mv = guessMove(name);
+        var c = {
+          id: "c" + Date.now() + Math.floor(Math.random() * 1e4),
+          name: mv ? mv.id : (name || "anim"),
+          src: rd.result, iw: im.naturalWidth, ih: im.naturalHeight,
+          cols: mv ? P.moves[mv.id].n : 12, rows: 1, ox: 0, oy: 0, gx: 0, gy: 0,
+          sel: [], fps: mv ? mv.fps : 12, mode: mv ? mv.mode : "loop", px: 50, py: 100
+        };
+        if (c.cols > 1 && im.naturalWidth / c.cols < 8) c.cols = 1;
+        c.sel = []; for (var i = 0; i < c.cols * c.rows; i++) c.sel.push(i);
+        IMGS[c.id] = im;
+        P.clips.push(c); P.cur = P.clips.length - 1;
+        autoDetect(c, true);                       // essaie de trouver la vraie grille
+        renderClips(); renderClipUI(); saveP();
+      };
+      im.src = rd.result;
+    };
+    rd.readAsDataURL(f);
+  });
+}
+
+/* auto-détection : cherche les gouttières transparentes verticales/horizontales */
+function autoDetect(c, silent) {
+  var im = clipImg(c); if (!im || !im.complete || !im.naturalWidth) return;
+  try {
+    var cv = document.createElement("canvas"); cv.width = c.iw; cv.height = c.ih;
+    var cx = cv.getContext("2d", { willReadFrequently: true });
+    cx.drawImage(im, 0, 0);
+    var d = cx.getImageData(0, 0, c.iw, c.ih).data;
+    function segments(axisLen, otherLen, alphaAt) {
+      var empty = new Array(axisLen), segs = [];
+      for (var a = 0; a < axisLen; a++) {
+        empty[a] = true;
+        for (var b = 0; b < otherLen; b += 2) if (alphaAt(a, b) > 8) { empty[a] = false; break; }
+      }
+      var inSeg = false, st = 0;
+      for (var a2 = 0; a2 < axisLen; a2++) {
+        if (!empty[a2] && !inSeg) { inSeg = true; st = a2; }
+        else if (empty[a2] && inSeg) { inSeg = false; segs.push([st, a2 - 1]); }
+      }
+      if (inSeg) segs.push([st, axisLen - 1]);
+      return segs;
+    }
+    var colSegs = segments(c.iw, c.ih, function (x, y) { return d[(y * c.iw + x) * 4 + 3]; });
+    var rowSegs = segments(c.ih, c.iw, function (y, x) { return d[(y * c.iw + x) * 4 + 3]; });
+    function apply(segs, isCol) {
+      if (segs.length < 2 || segs.length > 32) return false;
+      var ws = segs.map(function (s) { return s[1] - s[0] + 1; });
+      var avg = ws.reduce(function (a, b) { return a + b; }, 0) / ws.length;
+      if (ws.some(function (w) { return Math.abs(w - avg) > avg * 0.45; })) return false;  // largeurs trop inégales
+      var gaps = [];
+      for (var i = 1; i < segs.length; i++) gaps.push(segs[i][0] - segs[i - 1][1] - 1);
+      var gap = gaps.length ? Math.round(gaps.reduce(function (a, b) { return a + b; }, 0) / gaps.length) : 0;
+      if (isCol) { c.cols = segs.length; c.ox = segs[0][0]; c.gx = Math.max(0, gap); }
+      else { c.rows = segs.length; c.oy = segs[0][0]; c.gy = Math.max(0, gap); }
+      return true;
+    }
+    var okC = apply(colSegs, true), okR = apply(rowSegs, false);
+    if (!okR && rowSegs.length === 1) { c.rows = 1; c.oy = rowSegs[0][0] > 4 ? rowSegs[0][0] : 0; c.gy = 0; }
+    if (okC || okR) { c.sel = []; for (var i = 0; i < c.cols * c.rows; i++) c.sel.push(i); }
+    if (!silent) { renderClipUI(); saveP(); }
+  } catch (e) { /* image illisible (ne devrait pas arriver avec un dataURL) */ }
+}
+
+/* ---- liste des clips ---- */
+function renderClips() {
+  var box = $("clipList"); box.innerHTML = "";
+  P.clips.forEach(function (c, i) {
+    var d = document.createElement("div"); d.className = "clip" + (i === P.cur ? " on" : "");
+    var s = cellSize(c);
+    d.innerHTML = '<span class="nm">' + c.name + '</span><span class="inf">' + c.sel.length + ' img · ' + s.w + '×' + s.h + '</span><button class="del" title="Retirer">✕</button>';
+    d.addEventListener("click", function (e) {
+      if (e.target.classList.contains("del")) {
+        P.clips.splice(i, 1); delete IMGS[c.id];
+        if (P.cur >= P.clips.length) P.cur = P.clips.length - 1;
+      } else P.cur = i;
+      renderClips(); renderClipUI(); saveP();
+    });
+    box.appendChild(d);
+  });
+}
+
+/* ---- panneaux grille + clip ---- */
+function renderClipUI() {
+  var c = curClip();
+  $("gridCard").style.display = c ? "" : "none";
+  $("clipCard").style.display = c ? "" : "none";
+  $("framesCard").style.display = c ? "" : "none";
+  if (!c) { renderPreviewStatic(); return; }
+  $("gCols").value = c.cols; $("gRows").value = c.rows;
+  $("gOx").value = c.ox; $("gOy").value = c.oy; $("gGx").value = c.gx; $("gGy").value = c.gy;
+  var s = cellSize(c);
+  $("gInfo").textContent = "Case calculée : " + s.w + "×" + s.h + " px — planche " + c.iw + "×" + c.ih + " px.";
+  $("cName").value = c.name;
+  $("cFps").value = c.fps; $("cFpsV").textContent = c.fps;
+  $("cMode").value = c.mode;
+  $("cPx").value = c.px; $("cPxV").textContent = c.px;
+  $("cPy").value = c.py; $("cPyV").textContent = c.py;
+  renderSheet(); renderStrip(); rebuildPlayer();
+  renderExport();
+}
+
+["gCols", "gRows", "gOx", "gOy", "gGx", "gGy"].forEach(function (id) {
+  $(id).addEventListener("input", function () {
+    var c = curClip(); if (!c) return;
+    c.cols = Math.max(1, +$("gCols").value || 1); c.rows = Math.max(1, +$("gRows").value || 1);
+    c.ox = Math.max(0, +$("gOx").value || 0); c.oy = Math.max(0, +$("gOy").value || 0);
+    c.gx = Math.max(0, +$("gGx").value || 0); c.gy = Math.max(0, +$("gGy").value || 0);
+    c.sel = c.sel.filter(function (i) { return i < c.cols * c.rows; });
+    if (!c.sel.length) { for (var i = 0; i < c.cols * c.rows; i++) c.sel.push(i); }
+    var s = cellSize(c);
+    $("gInfo").textContent = "Case calculée : " + s.w + "×" + s.h + " px — planche " + c.iw + "×" + c.ih + " px.";
+    renderSheet(); renderStrip(); rebuildPlayer(); renderClips(); saveP();
+  });
+});
+$("gAuto").addEventListener("click", function () { var c = curClip(); if (c) autoDetect(c); renderClips(); });
+
+$("cName").addEventListener("input", function () { var c = curClip(); if (!c) return; c.name = $("cName").value.trim() || "anim"; renderClips(); renderExport(); saveP(); });
+$("cFps").addEventListener("input", function () { var c = curClip(); if (!c) return; c.fps = +$("cFps").value; $("cFpsV").textContent = c.fps; rebuildPlayer(); renderExport(); saveP(); });
+$("cMode").addEventListener("change", function () { var c = curClip(); if (!c) return; c.mode = $("cMode").value; rebuildPlayer(); renderExport(); saveP(); });
+$("cPx").addEventListener("input", function () { var c = curClip(); if (!c) return; c.px = +$("cPx").value; $("cPxV").textContent = c.px; rebuildPlayer(); saveP(); });
+$("cPy").addEventListener("input", function () { var c = curClip(); if (!c) return; c.py = +$("cPy").value; $("cPyV").textContent = c.py; rebuildPlayer(); saveP(); });
+
+/* ---- import fichiers ---- */
+$("drop").addEventListener("click", function () { $("fileInp").click(); });
+$("fileInp").addEventListener("change", function () { addFiles(this.files); this.value = ""; });
+["dragover", "dragenter"].forEach(function (ev) { $("drop").addEventListener(ev, function (e) { e.preventDefault(); this.classList.add("over"); }); });
+["dragleave", "drop"].forEach(function (ev) { $("drop").addEventListener(ev, function (e) { e.preventDefault(); this.classList.remove("over"); }); });
+$("drop").addEventListener("drop", function (e) { if (e.dataTransfer && e.dataTransfer.files) addFiles(e.dataTransfer.files); });
+
+/* ---- planche + grille ---- */
+function renderSheet() {
+  var c = curClip(), cv = $("sheet");
+  if (!c) { cv.width = cv.height = 0; return; }
+  var im = clipImg(c);
+  var maxW = 1024, sc = Math.min(1, maxW / c.iw);
+  cv.width = Math.round(c.iw * sc); cv.height = Math.round(c.ih * sc);
+  var x = cv.getContext("2d");
+  x.imageSmoothingEnabled = sc < 1;
+  x.clearRect(0, 0, cv.width, cv.height);
+  if (im && im.complete && im.naturalWidth) x.drawImage(im, 0, 0, cv.width, cv.height);
+  x.strokeStyle = "#f0c64a88"; x.lineWidth = 1;
+  var n = c.cols * c.rows;
+  for (var i = 0; i < n; i++) {
+    var r = cellRect(c, i);
+    x.strokeRect(r.x * sc + .5, r.y * sc + .5, r.w * sc - 1, r.h * sc - 1);
+    var ord = c.sel.indexOf(i);
+    if (ord !== -1) {
+      x.fillStyle = "#f0c64a"; x.fillRect(r.x * sc + 2, r.y * sc + 2, 16, 12);
+      x.fillStyle = "#0c0805"; x.font = "bold 9px monospace"; x.fillText(String(ord + 1), r.x * sc + 4, r.y * sc + 11);
+    }
+  }
+}
+
+/* ---- bande de vignettes (sélection / ordre) ---- */
+function renderStrip() {
+  var c = curClip(), box = $("strip"); box.innerHTML = "";
+  if (!c) return;
+  var im = clipImg(c);
+  var n = Math.min(c.cols * c.rows, 200);
+  var s = cellSize(c);
+  var th = 64, tw = Math.max(24, Math.round(th * s.w / s.h));
+  for (var i = 0; i < n; i++) (function (i) {
+    var ord = c.sel.indexOf(i);
+    var d = document.createElement("div"); d.className = "cell" + (ord !== -1 ? " on" : "");
+    var cv = document.createElement("canvas"); cv.width = tw; cv.height = th;
+    if (im && im.complete && im.naturalWidth) {
+      var r = cellRect(c, i), x = cv.getContext("2d");
+      x.imageSmoothingEnabled = true;
+      x.drawImage(im, r.x, r.y, r.w, r.h, 0, 0, tw, th);
+    }
+    d.appendChild(cv);
+    if (ord !== -1) { var no = document.createElement("span"); no.className = "no"; no.textContent = ord + 1; d.appendChild(no); }
+    d.addEventListener("click", function () {
+      var k = c.sel.indexOf(i);
+      if (k === -1) c.sel.push(i); else c.sel.splice(k, 1);
+      renderStrip(); renderSheet(); rebuildPlayer(); renderClips(); renderExport(); saveP();
+    });
+    box.appendChild(d);
+  })(i);
+}
+$("selAll").addEventListener("click", function () { var c = curClip(); if (!c) return; c.sel = []; for (var i = 0; i < c.cols * c.rows; i++) c.sel.push(i); renderStrip(); renderSheet(); rebuildPlayer(); renderClips(); renderExport(); saveP(); });
+$("selNone").addEventListener("click", function () { var c = curClip(); if (!c) return; c.sel = []; renderStrip(); renderSheet(); rebuildPlayer(); renderClips(); renderExport(); saveP(); });
+$("selRev").addEventListener("click", function () { var c = curClip(); if (!c) return; c.sel.reverse(); renderStrip(); renderSheet(); rebuildPlayer(); renderExport(); saveP(); });
+
+/* ---- préview animée (via le RUNTIME exporté → zéro divergence) ---- */
+var player = null, playing = true, stepHold = 0;
+function clipDef(c) {
+  var s = cellSize(c);
+  return { fps: c.fps, mode: c.mode, w: s.w, h: s.h, pivot: [c.px / 100, c.py / 100],
+    frames: c.sel.map(function (i) { var r = cellRect(c, i); return [r.x, r.y]; }) };
+}
+function rebuildPlayer() {
+  var c = curClip();
+  if (!c || !c.sel.length) { player = null; return; }
+  var def = clipDef(c); def.img = clipImg(c);
+  var d = { clips: {} }; d.clips[c.name] = def;
+  player = AWEMA_SPRITE_RUNTIME(d);
+  player.set(c.name, true);
+}
+function renderPreviewStatic() {
+  var cv = $("prev"), x = cv.getContext("2d");
+  x.clearRect(0, 0, cv.width, cv.height);
+  x.fillStyle = "#f3ece066"; x.font = "14px system-ui"; x.textAlign = "center";
+  x.fillText("Dépose une planche PNG pour commencer", cv.width / 2, cv.height / 2);
+  x.textAlign = "left";
+  $("frameInfo").textContent = "—";
+}
+function drawChecker(x, w, h) {
+  var s = 14;
+  for (var j = 0; j < h; j += s) for (var i = 0; i < w; i += s) {
+    x.fillStyle = ((i / s + j / s) % 2 < 1) ? "#3a3a3a" : "#2a2a2a";
+    x.fillRect(i, j, s, s);
+  }
+}
+var lastT = 0;
+function tick(ts) {
+  requestAnimationFrame(tick);
+  var dt = Math.min(0.05, (ts - lastT) / 1000 || 0); lastT = ts;
+  if (!document.getElementById("s2").classList.contains("on")) return;
+  var c = curClip(), cv = $("prev"), x = cv.getContext("2d");
+  if (!c || !player || !c.sel.length) { renderPreviewStatic(); return; }
+  if (playing) player.update(dt);
+  else if (stepHold) { player.update(stepHold / c.fps); stepHold = 0; }
+  var s = cellSize(c);
+  var bg = $("bgSel").value;
+  if (bg === "checker") drawChecker(x, cv.width, cv.height);
+  else { x.fillStyle = bg; x.fillRect(0, 0, cv.width, cv.height); }
+  var zsel = $("zoom").value;
+  var z = zsel === "fit" ? Math.min((cv.width * 0.8) / s.w, (cv.height * 0.8) / s.h) : +zsel;
+  var gx = cv.width / 2, gy = cv.height / 2 + (c.py / 100 - 0.5) * s.h * z * 0.5;
+  // ligne de sol (passe par le pivot Y)
+  x.strokeStyle = "#2fd6a688"; x.lineWidth = 1;
+  x.beginPath(); x.moveTo(0, gy + .5); x.lineTo(cv.width, gy + .5); x.stroke();
+  // pelure d'oignon : image précédente en transparence
+  if ($("onion").checked && c.sel.length > 1) {
+    var im = clipImg(c);
+    if (im && im.complete) {
+      var fi = player.frame(), pi = (fi - 1 + c.sel.length) % c.sel.length;
+      var r = cellRect(c, c.sel[pi]);
+      x.save(); x.globalAlpha = 0.28;
+      x.translate(gx, gy);
+      if ($("flip").checked) x.scale(-1, 1);
+      x.imageSmoothingEnabled = z < 1;
+      x.drawImage(im, r.x, r.y, r.w, r.h, -c.px / 100 * s.w * z, -c.py / 100 * s.h * z, s.w * z, s.h * z);
+      x.restore();
+    }
+  }
+  player.draw(x, gx, gy, { scale: z, flipX: $("flip").checked, smooth: z < 1 });
+  // croix de pivot
+  x.strokeStyle = "#ff7a3c"; x.lineWidth = 1.5;
+  x.beginPath(); x.moveTo(gx - 7, gy); x.lineTo(gx + 7, gy); x.moveTo(gx, gy - 7); x.lineTo(gx, gy + 7); x.stroke();
+  $("frameInfo").textContent = "image " + (player.frame() + 1) + "/" + c.sel.length + (player.isDone() ? " · fin" : "");
+}
+requestAnimationFrame(tick);
+
+$("btnPlay").addEventListener("click", function () { playing = !playing; this.textContent = playing ? "⏸" : "▶"; if (playing) rebuildPlayer(); });
+$("btnPrev").addEventListener("click", function () { playing = false; $("btnPlay").textContent = "▶"; stepHold = -1; });
+$("btnNext").addEventListener("click", function () { playing = false; $("btnPlay").textContent = "▶"; stepHold = 1; });
+
+/* =============================== ÉTAPE 3 : EXPORT ========================= */
+function buildClipsDef(withSrc) {
+  var out = {};
+  P.clips.forEach(function (c) {
+    if (!c.sel.length || !c.src) return;
+    var d = clipDef(c);
+    if (withSrc) d.src = c.src; else d.image = c.name + ".png";
+    out[c.name] = d;
+  });
+  return out;
+}
+function renderExport() {
+  var tb = $("exList"); tb.innerHTML = "";
+  P.clips.forEach(function (c) {
+    var tr = document.createElement("tr");
+    var modeFr = { loop: "boucle", pingpong: "aller-retour", once: "une fois" }[c.mode] || c.mode;
+    tr.innerHTML = "<td><b>" + c.name + "</b></td><td>" + c.sel.length + "</td><td>" + c.fps + " i/s</td><td>" + modeFr + "</td><td>" + c.px + "% / " + c.py + "%</td>";
+    tb.appendChild(tr);
+  });
+  var id = P.perso || "heros";
+  $("exJsName").textContent = id + ".sprites.js";
+  $("exSnip").textContent =
+    '<script src="' + id + '.sprites.js"><' + '/script>\n' +
+    "<script>\n" +
+    '  // Le script expose AWEMA.SPRITES["' + id + '"] + le lecteur AWEMA.SPRITES.player\n' +
+    '  var hero = AWEMA.SPRITES.player("' + id + '");\n' +
+    '  hero.set("run");                       // ou "idle", "jump", "attack"…\n' +
+    "  // Dans la boucle de jeu :\n" +
+    "  //   hero.update(dt);                  // dt en secondes\n" +
+    '  //   hero.draw(ctx, x, y, { scale: 1, flipX: versLaGauche });\n' +
+    '  //   hero.isDone()                     // vrai quand une anim "une fois" est finie\n' +
+    "<" + "/script>";
+}
+$("exPerso").addEventListener("input", function () {
+  P.perso = this.value.trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "") || "heros";
+  renderExport(); saveP();
+});
+function download(name, text, type) {
+  var blob = new Blob([text], { type: type || "text/plain" });
+  var a = document.createElement("a");
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click();
+  setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+}
+$("exJS").addEventListener("click", function () {
+  var clips = buildClipsDef(true);
+  if (!Object.keys(clips).length) { $("exMsg").innerHTML = '<span class="warn">Aucun clip prêt : importe et calibre une planche à l\'étape ②.</span>'; return; }
+  var id = P.perso || "heros";
+  var js =
+    "/* " + id + ".sprites.js — généré par Studio Sprites (AwemA) · AGPL-3.0.\n" +
+    "   Script CLASSIQUE autonome (images base64 incluses) : fonctionne en file:// et hors-ligne.\n" +
+    '   Usage : AWEMA.SPRITES.player("' + id + '") → set(clip) / update(dt) / draw(ctx,x,y,{scale,flipX}) / isDone(). */\n' +
+    "(function (g) {\n" +
+    "  g.AWEMA = g.AWEMA || {};\n" +
+    "  var S = g.AWEMA.SPRITES = g.AWEMA.SPRITES || {};\n" +
+    "  S.player = S.player || function (id) { return (" + AWEMA_SPRITE_RUNTIME.toString() + ")(S[id]); };\n" +
+    "  S[" + JSON.stringify(id) + "] = { clips: " + JSON.stringify(clips) + " };\n" +
+    '})(typeof self !== "undefined" ? self : this);\n';
+  download(id + ".sprites.js", js, "text/javascript");
+  $("exMsg").innerHTML = '<span class="okmsg">✓ ' + id + ".sprites.js téléchargé (" + Object.keys(clips).length + " clips)</span>";
+  if (typeof window.track === "function") try { window.track("sprites_export", { clips: Object.keys(clips).length }); } catch (e) {}
+});
+$("exJSON").addEventListener("click", function () {
+  var clips = buildClipsDef(false);
+  if (!Object.keys(clips).length) { $("exMsg").innerHTML = '<span class="warn">Aucun clip prêt : importe et calibre une planche à l\'étape ②.</span>'; return; }
+  var id = P.perso || "heros";
+  download(id + ".anim.json", JSON.stringify({ version: 1, perso: id, clips: clips }, null, 2), "application/json");
+  $("exMsg").innerHTML = '<span class="okmsg">✓ ' + id + ".anim.json téléchargé</span>";
+});
+$("copySnip").addEventListener("click", function () { copyText($("exSnip").textContent, this); });
+
+/* ============================= NAVIGATION / INIT ========================== */
+document.querySelectorAll("#tabs button").forEach(function (b) {
+  b.addEventListener("click", function () {
+    document.querySelectorAll("#tabs button").forEach(function (x) { x.classList.remove("on"); });
+    b.classList.add("on");
+    [1, 2, 3].forEach(function (i) { $("s" + i).classList.toggle("on", String(i) === b.dataset.s); });
+    if (b.dataset.s === "3") renderExport();
+  });
+});
+
+loadP();
+$("pDesc").value = P.desc; $("pStyle").value = P.style; $("pLang").value = P.lang;
+$("pFw").value = P.fw; $("pCols").value = P.maxCols; $("exPerso").value = P.perso;
+renderMoves(); renderPrompts(); renderClips(); renderClipUI(); renderExport();
+</script>
+</body>
+</html>

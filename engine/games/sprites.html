@@ -78,6 +78,30 @@
     font-family:ui-monospace,Consolas,monospace; font-size:.78rem; line-height:1.45; user-select:text; }
   .warn { color:#ffb27a; font-size:.82rem; }
   .okmsg { color:var(--ok); font-size:.82rem; }
+  /* ---- étape 2 : scène plein écran + panneaux flottants ---- */
+  #stage { position:relative; height:calc(100dvh - 150px); min-height:420px; border-radius:.9rem; overflow:hidden;
+    border:1px solid var(--bd); background:#0c0805; }
+  #prev { position:absolute; inset:0; width:100%; height:100%; display:block; cursor:grab; touch-action:none; }
+  #prev.dragging { cursor:grabbing; }
+  #hint { position:absolute; top:.55rem; left:50%; transform:translateX(-50%); z-index:4; background:#16100acc;
+    border:1px solid #ffffff26; border-radius:.6rem; padding:.22rem .7rem; font-size:.76rem; opacity:.92; white-space:nowrap; max-width:96%; overflow:hidden; text-overflow:ellipsis; }
+  .ovp { position:absolute; z-index:5; background:#16100ae0; backdrop-filter:blur(6px); border:1px solid #ffffff26;
+    border-radius:.7rem; max-height:calc(100% - 130px); display:flex; flex-direction:column; width:274px; }
+  .ovp .hd { display:flex; align-items:center; gap:.4rem; padding:.45rem .65rem; font-weight:800; font-size:.85rem; cursor:pointer; user-select:none; }
+  .ovp .hd .arr { margin-left:auto; opacity:.6; transition:transform .15s; }
+  .ovp.min .arr { transform:rotate(-90deg); }
+  .ovp .bd { overflow:auto; padding:.15rem .65rem .65rem; }
+  .ovp.min .bd { display:none; }
+  .ovp.l { left:.6rem; top:2.4rem; }
+  .ovp.r { right:.6rem; top:2.4rem; width:252px; }
+  .ovp h3 { margin:.7rem 0 .3rem; font-size:.85rem; color:var(--gold); }
+  #ovBottom { position:absolute; left:.6rem; right:.6rem; bottom:.6rem; z-index:5; background:#16100ae0;
+    backdrop-filter:blur(6px); border:1px solid #ffffff26; border-radius:.7rem; padding:.4rem .6rem; }
+  #ovBottom .strip { flex-wrap:nowrap; overflow-x:auto; margin-top:.3rem; padding-bottom:.15rem; }
+  .cell.warn2::after { content:"⚠"; position:absolute; right:2px; top:0; font-size:.72rem; }
+  .cell.dragover { outline:2px dashed var(--gold); }
+  #sheetBox canvas { max-width:none; }
+  @media (max-width:760px) { .ovp, .ovp.l, .ovp.r { width:min(80vw, 274px); } #stage { height:calc(100dvh - 190px); } }
 </style>
 <script src="../shared/analytics.js"></script>
 </head>
@@ -140,75 +164,81 @@
   </div>
 </section>
 
-<!-- ======================= ÉTAPE 2 : CALIBREUR DE BOUCLES ======================= -->
+<!-- ============ ÉTAPE 2 : CALIBREUR — scène plein écran + panneaux flottants ============ -->
 <section class="step" id="s2">
-  <div class="cols2">
-    <div class="left">
-      <div class="card">
-        <h2>Planches importées</h2>
-        <div class="drop" id="drop">⬇️ Dépose ici tes planches PNG<br><span class="muted">(ou clique pour choisir — une planche = une animation)</span></div>
+  <div id="stage">
+    <canvas id="prev"></canvas>
+    <div id="hint">🖱️ glisse le <b>sprite</b> pour corriger son décalage · glisse la <b style="color:var(--fire)">croix</b> pour le pivot · flèches = ±1 px (Maj ±10) · Espace = lecture</div>
+
+    <div class="ovp l" id="ovLeft">
+      <div class="hd">🗂️ Planches <span class="arr">▾</span></div>
+      <div class="bd">
+        <div class="drop" id="drop">⬇️ Dépose tes planches PNG<br><span class="muted">(ou clique — une planche = une animation)</span></div>
         <input type="file" id="fileInp" accept="image/png,image/webp,image/jpeg" multiple style="display:none">
         <div class="clips" id="clipList"></div>
-        <p class="muted" id="persistMsg" style="margin-bottom:0"></p>
-      </div>
-
-      <div class="card" id="gridCard" style="display:none">
-        <h2>Découpage de la grille</h2>
-        <div class="gr">
-          <label>Colonnes</label><input type="number" id="gCols" min="1" max="64" value="12">
-          <button class="btn sec mini" id="gAuto">🪄 Auto-détecter</button>
-          <label>Rangées</label><input type="number" id="gRows" min="1" max="16" value="1"><span></span>
-          <label>Marge X / Y</label><div class="row" style="gap:.3rem"><input type="number" id="gOx" min="0" value="0"><input type="number" id="gOy" min="0" value="0"></div><span></span>
-          <label>Espacement X / Y</label><div class="row" style="gap:.3rem"><input type="number" id="gGx" min="0" value="0"><input type="number" id="gGy" min="0" value="0"></div><span></span>
+        <p class="muted" id="persistMsg" style="margin:.3rem 0 0"></p>
+        <div id="gridCard" style="display:none">
+          <h3>Découpage de la grille</h3>
+          <div class="gr">
+            <label>Colonnes</label><input type="number" id="gCols" min="1" max="64" value="12">
+            <button class="btn sec mini" id="gAuto">🪄 Auto</button>
+            <label>Rangées</label><input type="number" id="gRows" min="1" max="16" value="1"><span></span>
+            <label>Marge X/Y</label><div class="row" style="gap:.3rem"><input type="number" id="gOx" min="0" value="0"><input type="number" id="gOy" min="0" value="0"></div><span></span>
+            <label>Espacement</label><div class="row" style="gap:.3rem"><input type="number" id="gGx" min="0" value="0"><input type="number" id="gGy" min="0" value="0"></div><span></span>
+          </div>
+          <p class="muted" id="gInfo" style="margin:.3rem 0"></p>
+          <h3>Planche + grille</h3>
+          <div id="sheetBox"><canvas id="sheet"></canvas></div>
         </div>
-        <p class="muted" id="gInfo" style="margin-bottom:0"></p>
-      </div>
-
-      <div class="card" id="clipCard" style="display:none">
-        <h2>Réglages du clip</h2>
-        <label class="f">Nom de l'animation (ex : run, idle, jump…)</label>
-        <input type="text" id="cName">
-        <div class="row" style="margin-top:.4rem">
-          <div><label class="f">Vitesse : <b id="cFpsV">12</b> i/s</label><input type="range" id="cFps" min="1" max="30" value="12" style="width:150px"></div>
-          <div><label class="f">Lecture</label>
-            <select id="cMode"><option value="loop">boucle</option><option value="pingpong">aller-retour</option><option value="once">une fois (tenir la fin)</option></select></div>
-        </div>
-        <div class="row" style="margin-top:.4rem">
-          <div><label class="f">Pivot X : <b id="cPxV">50</b> %</label><input type="range" id="cPx" min="0" max="100" value="50" style="width:130px"></div>
-          <div><label class="f">Pivot Y (sol) : <b id="cPyV">100</b> %</label><input type="range" id="cPy" min="0" max="100" value="100" style="width:130px"></div>
-        </div>
-        <label class="f" style="display:flex;align-items:center;gap:.4rem;margin-top:.5rem">
-          <input type="checkbox" id="cKey"> fond blanc → transparent <span class="muted">(détourage depuis les bords — auto si la planche est opaque)</span></label>
-        <p class="muted" style="margin-bottom:0">Le pivot est le point d'ancrage dans le jeu (pieds = X 50 %, Y ~92 % avec le gabarit). La croix et la ligne de sol du visualiseur le montrent.</p>
       </div>
     </div>
 
-    <div class="right">
-      <div class="card">
-        <h2>Visualiseur</h2>
-        <canvas class="prevC" id="prev" width="640" height="360"></canvas>
-        <div class="transport">
-          <button class="btn mini" id="btnPlay">⏸</button>
-          <button class="btn sec mini" id="btnPrev">⏮</button>
-          <button class="btn sec mini" id="btnNext">⏭</button>
-          <span id="frameInfo" class="muted">—</span>
-          <span style="flex:1"></span>
-          <label>zoom <select id="zoom"><option value="fit">ajusté</option><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option><option value="4">4×</option></select></label>
-          <label>fond <select id="bgSel"><option value="checker">damier</option><option value="#0c0805">nuit</option><option value="#e8e2d4">clair</option><option value="#2f8f4f">vert</option></select></label>
-          <label><input type="checkbox" id="onion"> pelure</label>
-          <label><input type="checkbox" id="flip"> miroir</label>
+    <div class="ovp r" id="clipCard" style="display:none">
+      <div class="hd">⚙️ Réglages du clip <span class="arr">▾</span></div>
+      <div class="bd">
+        <label class="f">Nom de l'animation</label>
+        <input type="text" id="cName">
+        <label class="f">Vitesse : <b id="cFpsV">12</b> i/s</label>
+        <input type="range" id="cFps" min="1" max="30" value="12" style="width:100%">
+        <label class="f">Lecture</label>
+        <select id="cMode" style="width:100%"><option value="loop">boucle</option><option value="pingpong">aller-retour</option><option value="once">une fois (tenir la fin)</option></select>
+        <label class="f">Pivot X : <b id="cPxV">50</b> %</label>
+        <input type="range" id="cPx" min="0" max="100" value="50" style="width:100%">
+        <label class="f">Pivot Y (sol) : <b id="cPyV">92</b> %</label>
+        <input type="range" id="cPy" min="0" max="100" value="92" style="width:100%">
+        <label class="f" style="display:flex;align-items:center;gap:.4rem;margin-top:.45rem">
+          <input type="checkbox" id="cKey"> fond blanc → transparent</label>
+        <h3>Alignement</h3>
+        <div class="row" style="gap:.35rem">
+          <button class="btn mini" id="alAuto">✨ Aligner auto</button>
+          <button class="btn sec mini" id="alReset">↺ Réinit.</button>
         </div>
+        <p class="muted" id="offInfo" style="margin:.35rem 0 0">—</p>
+        <p class="muted" style="margin:.35rem 0 0">« Aligner auto » pose les pieds de CHAQUE image sur la ligne de sol et la centre sur l'axe (idéal course/marche/repos ; retouche les poses aériennes à la main en les glissant).</p>
       </div>
-      <div class="card" id="framesCard" style="display:none">
-        <h2>Images de la boucle <span class="muted">— clique une case pour l'ajouter/retirer ; l'ordre suit tes clics</span></h2>
-        <div class="row" style="margin-bottom:.4rem">
-          <button class="btn sec mini" id="selAll">Tout (1→N)</button>
+    </div>
+
+    <div id="ovBottom">
+      <div class="transport" style="margin:0">
+        <button class="btn mini" id="btnPlay">⏸</button>
+        <button class="btn sec mini" id="btnPrev">⏮</button>
+        <button class="btn sec mini" id="btnNext">⏭</button>
+        <span id="frameInfo" class="muted">—</span>
+        <span style="flex:1"></span>
+        <label>zoom <select id="zoom"><option value="fit">ajusté</option><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option><option value="4">4×</option><option value="6">6×</option></select></label>
+        <label>fond <select id="bgSel"><option value="checker">damier</option><option value="#0c0805">nuit</option><option value="#e8e2d4">clair</option><option value="#2f8f4f">vert</option></select></label>
+        <label><input type="checkbox" id="onion"> pelure</label>
+        <label><input type="checkbox" id="flip"> miroir</label>
+      </div>
+      <div id="framesCard" style="display:none">
+        <div class="row" style="gap:.35rem;margin:.3rem 0 0;align-items:center">
+          <span class="muted" style="font-size:.76rem">Images — clic : inclure/retirer · glisser : réordonner · ⚠ : touche/déborde de sa case</span>
+          <span style="flex:1"></span>
+          <button class="btn sec mini" id="selAll">Tout</button>
           <button class="btn sec mini" id="selNone">Rien</button>
-          <button class="btn sec mini" id="selRev">Inverser l'ordre</button>
+          <button class="btn sec mini" id="selRev">Inverser</button>
         </div>
         <div class="strip" id="strip"></div>
-        <h3>Planche + grille</h3>
-        <div id="sheetBox"><canvas id="sheet"></canvas></div>
       </div>
     </div>
   </div>
@@ -745,15 +775,9 @@ function clipImg(c) {        // image EFFECTIVE du clip (détourée si c.key)
   if (!e.keyed) { try { e.keyed = keyWhiteCanvas(e.raw); } catch (err) { return e.raw; } }
   return e.keyed;
 }
-function clipSrcOut(c) {     // source exportée (détourée si besoin)
-  if (!c.key) return c.src;
-  var im = clipImg(c);
-  if (im && im.toDataURL) { try { return im.toDataURL("image/png"); } catch (e) {} }
-  return c.src;
-}
 /* Après un rechargement, les Image des clips non affichés ne sont pas encore
-   décodées (complete=false) → clipSrcOut retomberait sur le brut NON détouré.
-   On attend donc le chargement de TOUTES les planches avant d'exporter. */
+   décodées (complete=false) → le repack d'export sortirait une planche vide.
+   On attend donc le chargement de TOUTES les planches avant d'exporter/aligner. */
 function ensureClipsLoaded(cb) {
   var pending = 0;
   P.clips.forEach(function (c) {
@@ -800,7 +824,7 @@ function addFiles(files) {
           name: mv ? mv.id : (name || "anim"),
           src: rd.result, iw: im.naturalWidth, ih: im.naturalHeight,
           cols: mv ? P.moves[mv.id].n : 12, rows: 1, ox: 0, oy: 0, gx: 0, gy: 0,
-          sel: [], fps: mv ? mv.fps : 12, mode: mv ? mv.mode : "loop", px: 50, py: 92
+          sel: [], offs: {}, fps: mv ? mv.fps : 12, mode: mv ? mv.mode : "loop", px: 50, py: 92
         };
         // planche générée SUR un gabarit : UNE rangée exacte (hauteur = 1 case pile) → grille connue
         var exC = P.fw >= 32 && im.naturalWidth % P.fw === 0 ? im.naturalWidth / P.fw : 0;
@@ -960,7 +984,7 @@ function renderSheet() {
   }
 }
 
-/* ---- bande de vignettes (sélection / ordre) ---- */
+/* ---- bande de vignettes (sélection / ordre par glisser / alerte débordement) ---- */
 function renderStrip() {
   var c = curClip(), box = $("strip"); box.innerHTML = "";
   if (!c) return;
@@ -970,7 +994,9 @@ function renderStrip() {
   var th = 64, tw = Math.max(24, Math.round(th * s.w / s.h));
   for (var i = 0; i < n; i++) (function (i) {
     var ord = c.sel.indexOf(i);
-    var d = document.createElement("div"); d.className = "cell" + (ord !== -1 ? " on" : "");
+    var d = document.createElement("div");
+    d.className = "cell" + (ord !== -1 ? " on" : "") + (ord !== -1 && frameWarn(c, i) ? " warn2" : "");
+    d.title = ord !== -1 && frameWarn(c, i) ? "Le dessin touche ou déborde de sa case (sera rogné à l'export)" : "";
     var cv = document.createElement("canvas"); cv.width = tw; cv.height = th;
     if (im && im.complete !== false && im.naturalWidth !== 0) {
       var r = cellRect(c, i), x = cv.getContext("2d");
@@ -984,6 +1010,33 @@ function renderStrip() {
       if (k === -1) c.sel.push(i); else c.sel.splice(k, 1);
       renderStrip(); renderSheet(); rebuildPlayer(); renderClips(); renderExport(); saveP();
     });
+    /* réordonner par glisser-déposer (uniquement les cases incluses) */
+    d.draggable = ord !== -1;
+    d.addEventListener("dragstart", function (ev) {
+      if (c.sel.indexOf(i) === -1) { ev.preventDefault(); return; }
+      ev.dataTransfer.setData("text/awema-cell", String(i));   // marqueur interne (≠ fichiers/texte externes)
+      ev.dataTransfer.setData("text/plain", String(i));
+      ev.dataTransfer.effectAllowed = "move";
+    });
+    d.addEventListener("dragover", function (ev) {
+      var ts = ev.dataTransfer && ev.dataTransfer.types;
+      if (!ts || [].indexOf.call(ts, "text/awema-cell") === -1) return;  // drag externe → ignorer
+      ev.preventDefault(); d.classList.add("dragover");
+    });
+    d.addEventListener("dragleave", function () { d.classList.remove("dragover"); });
+    d.addEventListener("drop", function (ev) {
+      d.classList.remove("dragover");
+      var raw = ev.dataTransfer ? ev.dataTransfer.getData("text/awema-cell") : "";
+      if (raw === "") return;                                  // pas un réordonnancement interne
+      ev.preventDefault();
+      var from = +raw;
+      if (!isFinite(from) || from === i) return;
+      var pf = c.sel.indexOf(from); if (pf === -1) return;
+      c.sel.splice(pf, 1);
+      var pt = c.sel.indexOf(i);
+      if (pt === -1) c.sel.push(from); else c.sel.splice(pt, 0, from);
+      renderStrip(); renderSheet(); rebuildPlayer(); renderExport(); saveP();
+    });
     box.appendChild(d);
   })(i);
 }
@@ -991,26 +1044,100 @@ $("selAll").addEventListener("click", function () { var c = curClip(); if (!c) r
 $("selNone").addEventListener("click", function () { var c = curClip(); if (!c) return; c.sel = []; renderStrip(); renderSheet(); rebuildPlayer(); renderClips(); renderExport(); saveP(); });
 $("selRev").addEventListener("click", function () { var c = curClip(); if (!c) return; c.sel.reverse(); renderStrip(); renderSheet(); rebuildPlayer(); renderExport(); saveP(); });
 
-/* ---- préview animée (via le RUNTIME exporté → zéro divergence) ---- */
-var player = null, playing = true, stepHold = 0;
-function clipDef(c) {
-  var s = cellSize(c);
-  return { fps: c.fps, mode: c.mode, w: s.w, h: s.h, pivot: [c.px / 100, c.py / 100],
-    frames: c.sel.map(function (i) { var r = cellRect(c, i); return [r.x, r.y]; }) };
+/* ================== ALIGNEMENT : bbox par case, auto-align, repack ==================
+   Le remède aux micro-décalages : on mesure le CONTENU réel de chaque case
+   (pixels non transparents), on le recale (sol + axe), et l'export reconstruit
+   une planche propre case par case (aucun débordement possible). */
+function bbSig(c) { return [c.src ? c.src.length : 0, c.key ? 1 : 0, c.cols, c.rows, c.ox, c.oy, c.gx, c.gy].join("|"); }
+function cellBBoxes(c) {
+  var e = IMGS[c.id], sig = bbSig(c);
+  if (e && e.bb && e.bb.sig === sig) return e.bb.map;
+  var im = clipImg(c);
+  if (!im || im.complete === false || im.naturalWidth === 0) return null;
+  var map = {};
+  try {
+    var cv = document.createElement("canvas"); cv.width = c.iw; cv.height = c.ih;
+    var x = cv.getContext("2d", { willReadFrequently: true });
+    x.drawImage(im, 0, 0);
+    var data = x.getImageData(0, 0, c.iw, c.ih).data;
+    var n = Math.min(c.cols * c.rows, 200);
+    for (var i = 0; i < n; i++) {
+      var r = cellRect(c, i);
+      var minx = 1e9, maxx = -1, miny = 1e9, maxy = -1, sumx = 0, suma = 0;
+      var x1 = Math.min(r.x + r.w, c.iw), y1 = Math.min(r.y + r.h, c.ih);
+      for (var yy = r.y; yy < y1; yy++) {
+        var row = yy * c.iw;
+        for (var xx = r.x; xx < x1; xx++) {
+          var a = data[(row + xx) * 4 + 3];
+          if (a > 8) {
+            var lx = xx - r.x, ly = yy - r.y;
+            if (lx < minx) minx = lx; if (lx > maxx) maxx = lx;
+            if (ly < miny) miny = ly; if (ly > maxy) maxy = ly;
+            sumx += lx * a; suma += a;
+          }
+        }
+      }
+      map[i] = maxx < 0 ? null : { minx: minx, maxx: maxx, miny: miny, maxy: maxy, cx: sumx / suma };
+    }
+  } catch (err) { return null; }
+  if (e) e.bb = { sig: sig, map: map };
+  return map;
 }
+function autoAlign(c) {   // pieds de chaque image sur la ligne de sol (pivot Y), centre de masse sur l'axe (pivot X)
+  var bb = cellBBoxes(c); if (!bb) return false;
+  var s = cellSize(c);
+  c.offs = c.offs || {};
+  c.sel.forEach(function (cell) {
+    var b = bb[cell]; if (!b) return;
+    c.offs[cell] = [Math.round(s.w * c.px / 100 - b.cx), Math.round(s.h * c.py / 100 - (b.maxy + 1))];
+  });
+  return true;
+}
+function frameWarn(c, cell) {   // vrai si le dessin touche/déborde de sa case (source tronquée ou décalage trop fort)
+  var bb = cellBBoxes(c); if (!bb || !bb[cell]) return false;
+  var b = bb[cell], s = cellSize(c), o = (c.offs || {})[cell] || [0, 0];
+  return b.minx === 0 || b.miny === 0 || b.maxx >= s.w - 1 || b.maxy >= s.h - 1 ||
+         b.minx + o[0] < 0 || b.maxx + o[0] > s.w - 1 || b.miny + o[1] < 0 || b.maxy + o[1] > s.h - 1;
+}
+function repackClip(c) {   // reconstruit la planche : 1 rangée, contenu recalé, rogné à sa case
+  var s = cellSize(c);
+  var cv = document.createElement("canvas");
+  cv.width = Math.max(1, c.sel.length * s.w); cv.height = s.h;
+  var x = cv.getContext("2d");
+  var im = clipImg(c);
+  if (!im || im.complete === false || im.naturalWidth === 0) return cv;
+  c.sel.forEach(function (cell, i) {
+    var r = cellRect(c, cell), o = (c.offs || {})[cell] || [0, 0];
+    x.save();
+    x.beginPath(); x.rect(i * s.w, 0, s.w, s.h); x.clip();
+    x.drawImage(im, r.x, r.y, r.w, r.h, i * s.w + o[0], o[1], r.w, r.h);
+    x.restore();
+  });
+  return cv;
+}
+
+/* ---- préview animée (elle joue la planche REPACKÉE = exactement l'export) ---- */
+var player = null, pvRepack = null, pvDef = null, pvClipId = null, playing = true, stepHold = 0, repackDirty = false;
 function rebuildPlayer() {
   var c = curClip();
-  if (!c || !c.sel.length) { player = null; return; }
-  var def = clipDef(c); def.img = clipImg(c);
-  var d = { clips: {} }; d.clips[c.name] = def;
+  if (!c || !c.sel.length) { player = null; pvRepack = null; pvDef = null; pvClipId = null; return; }
+  // ne conserver l'image courante QUE pour le même clip (sinon un clip "once" s'ouvrirait sur sa fin)
+  var keepFrame = (player && pvClipId === c.id) ? player.frame() : 0;
+  var s = cellSize(c);
+  pvRepack = repackClip(c);
+  var d = { clips: {} };
+  d.clips[c.name] = { fps: c.fps, mode: c.mode, w: s.w, h: s.h, pivot: [c.px / 100, c.py / 100],
+    frames: c.sel.map(function (_, i) { return [i * s.w, 0]; }), img: pvRepack };
+  pvDef = d; pvClipId = c.id;
   player = AWEMA_SPRITE_RUNTIME(d);
   player.set(c.name, true);
+  if (keepFrame && keepFrame < c.sel.length) player.update(keepFrame / c.fps + 1e-4);
 }
 function renderPreviewStatic() {
   var cv = $("prev"), x = cv.getContext("2d");
   x.clearRect(0, 0, cv.width, cv.height);
-  x.fillStyle = "#f3ece066"; x.font = "14px system-ui"; x.textAlign = "center";
-  x.fillText("Dépose une planche PNG pour commencer", cv.width / 2, cv.height / 2);
+  x.fillStyle = "#f3ece066"; x.font = "15px system-ui"; x.textAlign = "center";
+  x.fillText("Dépose une planche PNG (panneau 🗂️ Planches) pour commencer", cv.width / 2, cv.height / 2);
   x.textAlign = "left";
   $("frameInfo").textContent = "—";
 }
@@ -1021,58 +1148,184 @@ function drawChecker(x, w, h) {
     x.fillRect(i, j, s, s);
   }
 }
+var DRAG = { mode: null, cell: -1, sx: 0, sy: 0, start: null, geom: null };
 var lastT = 0;
 function tick(ts) {
   requestAnimationFrame(tick);
   var dt = Math.min(0.05, (ts - lastT) / 1000 || 0); lastT = ts;
   if (!document.getElementById("s2").classList.contains("on")) return;
-  var c = curClip(), cv = $("prev"), x = cv.getContext("2d");
+  var st = $("stage"), cv = $("prev");
+  if (st.clientWidth > 0 && (cv.width !== st.clientWidth || cv.height !== st.clientHeight)) {
+    cv.width = st.clientWidth; cv.height = st.clientHeight;
+  }
+  var c = curClip(), x = cv.getContext("2d");
   if (!c || !player || !c.sel.length) { renderPreviewStatic(); return; }
+  if (repackDirty) { repackDirty = false; rebuildPlayer(); }
   if (playing) player.update(dt);
   else if (stepHold) { player.update(stepHold / c.fps); stepHold = 0; }
   var s = cellSize(c);
   var bg = $("bgSel").value;
   if (bg === "checker") drawChecker(x, cv.width, cv.height);
   else { x.fillStyle = bg; x.fillRect(0, 0, cv.width, cv.height); }
+  // boîte de la case centrée dans la scène (marge basse = vraie hauteur de la barre)
   var zsel = $("zoom").value;
-  var z = zsel === "fit" ? Math.min((cv.width * 0.8) / s.w, (cv.height * 0.8) / s.h) : +zsel;
-  var gx = cv.width / 2, gy = cv.height / 2 + (c.py / 100 - 0.5) * s.h * z * 0.5;
-  // ligne de sol (passe par le pivot Y)
-  x.strokeStyle = "#2fd6a688"; x.lineWidth = 1;
-  x.beginPath(); x.moveTo(0, gy + .5); x.lineTo(cv.width, gy + .5); x.stroke();
-  // pelure d'oignon : image précédente en transparence
-  if ($("onion").checked && c.sel.length > 1) {
-    var im = clipImg(c);
-    if (im && im.complete !== false) {
-      var fi = player.frame(), pi = (fi - 1 + c.sel.length) % c.sel.length;
-      var r = cellRect(c, c.sel[pi]);
-      x.save(); x.globalAlpha = 0.28;
-      x.translate(gx, gy);
-      if ($("flip").checked) x.scale(-1, 1);
-      x.imageSmoothingEnabled = z < 1;
-      x.drawImage(im, r.x, r.y, r.w, r.h, -c.px / 100 * s.w * z, -c.py / 100 * s.h * z, s.w * z, s.h * z);
-      x.restore();
+  var barH = ($("ovBottom").offsetHeight || 60) + 26;
+  var availW = cv.width - 60, availH = cv.height - 34 - barH;
+  var z = zsel === "fit" ? Math.max(0.05, Math.min(availW * 0.92 / s.w, availH * 0.92 / s.h)) : +zsel;
+  var bw = s.w * z, bh = s.h * z;
+  var bx = (cv.width - bw) / 2, by = Math.max(34, 34 + (availH - bh) / 2);
+  var gx = bx + bw * c.px / 100, gy = by + bh * c.py / 100;
+  // limites de la colonne (tout ce qui sort est rogné, comme à l'export)
+  x.strokeStyle = "#ffffff33"; x.lineWidth = 1;
+  x.strokeRect(bx + .5, by + .5, bw, bh);
+  // axe (pivot X) + ligne de sol (pivot Y)
+  x.strokeStyle = "#ffffff1e";
+  x.beginPath(); x.moveTo(gx + .5, by); x.lineTo(gx + .5, by + bh); x.stroke();
+  x.strokeStyle = "#2fd6a688";
+  x.beginPath(); x.moveTo(bx - 34, gy + .5); x.lineTo(bx + bw + 34, gy + .5); x.stroke();
+  // pelure d'oignon : image précédente (depuis la planche repackée)
+  if ($("onion").checked && c.sel.length > 1 && pvRepack) {
+    var fi0 = player.frame(), pi = (fi0 - 1 + c.sel.length) % c.sel.length;
+    x.save(); x.globalAlpha = 0.28; x.imageSmoothingEnabled = z < 1;
+    if ($("flip").checked) {
+      x.translate(gx, gy); x.scale(-1, 1);
+      x.drawImage(pvRepack, pi * s.w, 0, s.w, s.h, -bw * c.px / 100, -bh * c.py / 100, bw, bh);
+    } else {
+      x.drawImage(pvRepack, pi * s.w, 0, s.w, s.h, bx, by, bw, bh);
     }
+    x.restore();
   }
   player.draw(x, gx, gy, { scale: z, flipX: $("flip").checked, smooth: z < 1 });
-  // croix de pivot
+  // croix de pivot (poignée de glisser)
   x.strokeStyle = "#ff7a3c"; x.lineWidth = 1.5;
-  x.beginPath(); x.moveTo(gx - 7, gy); x.lineTo(gx + 7, gy); x.moveTo(gx, gy - 7); x.lineTo(gx, gy + 7); x.stroke();
-  $("frameInfo").textContent = "image " + (player.frame() + 1) + "/" + c.sel.length + (player.isDone() ? " · fin" : "");
+  x.beginPath(); x.moveTo(gx - 9, gy); x.lineTo(gx + 9, gy); x.moveTo(gx, gy - 9); x.lineTo(gx, gy + 9); x.stroke();
+  x.beginPath(); x.arc(gx, gy, 4.5, 0, 7); x.stroke();
+  // infos
+  var cell = c.sel[player.frame()];
+  var o = (c.offs || {})[cell] || [0, 0];
+  $("frameInfo").textContent = "image " + (player.frame() + 1) + "/" + c.sel.length + " (case " + (cell + 1) + ")" + (player.isDone() ? " · fin" : "");
+  $("offInfo").textContent = "image " + (player.frame() + 1) + " (case " + (cell + 1) + ") : décalage " + o[0] + ", " + o[1] + " px" +
+    (frameWarn(c, cell) ? " · ⚠️ touche/déborde de la case" : "");
+  DRAG.geom = { bx: bx, by: by, bw: bw, bh: bh, z: z, gx: gx, gy: gy };
 }
 requestAnimationFrame(tick);
 
-$("btnPlay").addEventListener("click", function () { playing = !playing; this.textContent = playing ? "⏸" : "▶"; if (playing) rebuildPlayer(); });
+$("btnPlay").addEventListener("click", function () { playing = !playing; this.textContent = playing ? "⏸" : "▶"; });
 $("btnPrev").addEventListener("click", function () { playing = false; $("btnPlay").textContent = "▶"; stepHold = -1; });
 $("btnNext").addEventListener("click", function () { playing = false; $("btnPlay").textContent = "▶"; stepHold = 1; });
+
+/* ---- glisser-déposer dans la scène : sprite = décalage par image · croix = pivot ---- */
+(function () {
+  var cvp = $("prev");
+  cvp.addEventListener("pointerdown", function (ev) {
+    var c = curClip(); if (!c || !player || !DRAG.geom) return;
+    try { cvp.setPointerCapture(ev.pointerId); } catch (e) {}
+    var r = cvp.getBoundingClientRect();
+    var mx = ev.clientX - r.left, my = ev.clientY - r.top, g = DRAG.geom;
+    if (Math.hypot(mx - g.gx, my - g.gy) < 16) DRAG.mode = "pivot";
+    else {
+      DRAG.mode = "frame";
+      if (playing) { playing = false; $("btnPlay").textContent = "▶"; }
+      DRAG.cell = c.sel[player.frame()];
+      DRAG.start = ((c.offs || {})[DRAG.cell] || [0, 0]).slice();
+    }
+    DRAG.sx = mx; DRAG.sy = my;
+    cvp.classList.add("dragging");
+    ev.preventDefault();
+  });
+  cvp.addEventListener("pointermove", function (ev) {
+    if (!DRAG.mode) return;
+    var c = curClip(); if (!c || !DRAG.geom) return;
+    var r = cvp.getBoundingClientRect();
+    var mx = ev.clientX - r.left, my = ev.clientY - r.top, g = DRAG.geom;
+    if (DRAG.mode === "pivot") {
+      c.px = Math.max(0, Math.min(100, Math.round((mx - g.bx) / g.bw * 100)));
+      c.py = Math.max(0, Math.min(100, Math.round((my - g.by) / g.bh * 100)));
+      $("cPx").value = c.px; $("cPxV").textContent = c.px;
+      $("cPy").value = c.py; $("cPyV").textContent = c.py;
+      // le pivot ne change pas la planche : on met à jour le def EN PLACE (pas de rebuild → la lecture continue)
+      if (pvDef && pvClipId === c.id && pvDef.clips[c.name]) pvDef.clips[c.name].pivot = [c.px / 100, c.py / 100];
+      else repackDirty = true;
+    } else {
+      c.offs = c.offs || {};
+      c.offs[DRAG.cell] = [Math.round(DRAG.start[0] + (mx - DRAG.sx) / g.z), Math.round(DRAG.start[1] + (my - DRAG.sy) / g.z)];
+      repackDirty = true;
+    }
+  });
+  function endDrag() {
+    if (!DRAG.mode) return;
+    DRAG.mode = null;
+    cvp.classList.remove("dragging");
+    renderStrip(); saveP();
+  }
+  cvp.addEventListener("pointerup", endDrag);
+  cvp.addEventListener("pointercancel", endDrag);
+})();
+
+/* ---- clavier : flèches = décalage ±1 px (Maj ±10), Espace = lecture ---- */
+document.addEventListener("keydown", function (ev) {
+  if (!document.getElementById("s2").classList.contains("on")) return;
+  var t = ev.target;
+  if (t && /^(input|textarea|select|button)$/i.test(t.tagName)) return;
+  var c = curClip(); if (!c || !player || !c.sel.length) return;
+  if (ev.key === " ") { playing = !playing; $("btnPlay").textContent = playing ? "⏸" : "▶"; ev.preventDefault(); return; }
+  var step = ev.shiftKey ? 10 : 1, dx = 0, dy = 0;
+  if (ev.key === "ArrowLeft") dx = -step;
+  else if (ev.key === "ArrowRight") dx = step;
+  else if (ev.key === "ArrowUp") dy = -step;
+  else if (ev.key === "ArrowDown") dy = step;
+  else return;
+  if (playing) { playing = false; $("btnPlay").textContent = "▶"; }
+  var cell = c.sel[player.frame()];
+  c.offs = c.offs || {};
+  var o = (c.offs[cell] || [0, 0]).slice();
+  c.offs[cell] = [o[0] + dx, o[1] + dy];
+  repackDirty = true; renderStrip(); saveP();
+  ev.preventDefault();
+});
+
+/* ---- boutons d'alignement + panneaux repliables ---- */
+$("alAuto").addEventListener("click", function () {
+  var c = curClip(); if (!c) return;
+  ensureClipsLoaded(function () {
+    if (autoAlign(c)) { repackDirty = true; renderStrip(); renderSheet(); saveP(); }
+  });
+});
+$("alReset").addEventListener("click", function () {
+  var c = curClip(); if (!c) return;
+  c.offs = {}; repackDirty = true; renderStrip(); saveP();
+});
+document.querySelectorAll(".ovp .hd").forEach(function (h) {
+  h.addEventListener("click", function () { h.parentElement.classList.toggle("min"); });
+});
+/* petit écran : panneaux repliés par défaut (la scène reste manipulable au doigt) */
+if (window.innerWidth < 900) { $("ovLeft").classList.add("min"); $("clipCard").classList.add("min"); }
+/* Espace = lecture, même après un clic sur un bouton de la scène (sinon il resterait focalisé) */
+$("stage").addEventListener("click", function (e) {
+  var b = e.target && e.target.closest ? e.target.closest("button") : null;
+  if (b) b.blur();
+});
 
 /* =============================== ÉTAPE 3 : EXPORT ========================= */
 function buildClipsDef(withSrc) {
   var out = {};
   P.clips.forEach(function (c) {
     if (!c.sel.length || !c.src) return;
-    var d = clipDef(c);
-    if (withSrc) d.src = clipSrcOut(c); else d.image = c.name + ".png";
+    var s = cellSize(c);
+    var d = { fps: c.fps, mode: c.mode, w: s.w, h: s.h, pivot: [c.px / 100, c.py / 100] };
+    if (withSrc) {
+      // planche REPACKÉE : détourée, recalée, rognée case par case → zéro débordement
+      d.frames = c.sel.map(function (_, i) { return [i * s.w, 0]; });
+      try { d.src = repackClip(c).toDataURL("image/png"); }
+      catch (e) { d.src = c.src; d.frames = c.sel.map(function (cell) { var r = cellRect(c, cell); return [r.x, r.y]; }); }
+    } else {
+      // manifeste : décrit la planche SOURCE + les corrections (pipeline externe)
+      d.image = c.name + ".png";
+      d.grid = { cols: c.cols, rows: c.rows, ox: c.ox, oy: c.oy, gx: c.gx, gy: c.gy };
+      d.frames = c.sel.slice();
+      d.offs = c.offs || {};
+      d.key = !!c.key;
+    }
     out[c.name] = d;
   });
   return out;

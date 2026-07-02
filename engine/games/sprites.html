@@ -116,7 +116,12 @@
         <select id="pLang"><option value="en">English (recommandé pour les IA d'images)</option><option value="fr">Français</option></select></div>
       <div><label class="f">Case (px)</label><input type="number" id="pFw" min="32" max="1024" step="16" value="256"></div>
       <div><label class="f">Colonnes max / rangée</label><input type="number" id="pCols" min="4" max="16" value="12"></div>
+      <div><label class="f">Positionnement</label>
+        <label style="font-size:.85rem;display:flex;align-items:center;gap:.35rem"><input type="checkbox" id="pTpl" checked> caler sur un GABARIT (recommandé)</label></div>
     </div>
+    <p class="muted" style="margin-bottom:0">🎯 <b>Mode gabarit</b> : chaque prompt s'accompagne d'une image-gabarit à télécharger (bouton sous le prompt) et à JOINDRE
+      à l'IA avec la T-pose. Ses repères — cases numérotées, <span style="color:#00c853">ligne de sol verte</span>,
+      <span style="color:#ff9100">ligne de tête orange</span>, axes — verrouillent l'échelle, le centrage et l'alignement des pieds sur toutes les cases.</p>
   </div>
 
   <div class="card">
@@ -172,7 +177,9 @@
           <div><label class="f">Pivot X : <b id="cPxV">50</b> %</label><input type="range" id="cPx" min="0" max="100" value="50" style="width:130px"></div>
           <div><label class="f">Pivot Y (sol) : <b id="cPyV">100</b> %</label><input type="range" id="cPy" min="0" max="100" value="100" style="width:130px"></div>
         </div>
-        <p class="muted" style="margin-bottom:0">Le pivot est le point d'ancrage dans le jeu (pieds = X 50 %, Y ~92-100 %). La croix et la ligne de sol du visualiseur le montrent.</p>
+        <label class="f" style="display:flex;align-items:center;gap:.4rem;margin-top:.5rem">
+          <input type="checkbox" id="cKey"> fond blanc → transparent <span class="muted">(détourage depuis les bords — auto si la planche est opaque)</span></label>
+        <p class="muted" style="margin-bottom:0">Le pivot est le point d'ancrage dans le jeu (pieds = X 50 %, Y ~92 % avec le gabarit). La croix et la ligne de sol du visualiseur le montrent.</p>
       </div>
     </div>
 
@@ -271,7 +278,7 @@ function AWEMA_SPRITE_RUNTIME(def) {
     draw: function (ctx, x, y, o) {
       o = o || {};
       var c = def.clips[cur]; if (!c) return;
-      var im = imgs[cur]; if (!im || !im.complete || !im.naturalWidth) return;
+      var im = imgs[cur]; if (!im || im.complete === false || im.naturalWidth === 0) return;
       var f = c.frames[idx(c, t)], s = o.scale || 1;
       var pxn = c.pivot ? c.pivot[0] : 0.5, pyn = c.pivot ? c.pivot[1] : 1;
       ctx.save();
@@ -441,7 +448,7 @@ var DEFAULT_DESC = "Jeune héros africain athlétique, torse nu, peau brun fonc�
 /* ================================ ÉTAT ==================================== */
 var LS_KEY = "awema_sprites_v1";
 var P = {
-  desc: DEFAULT_DESC, style: "peint", lang: "en", fw: 256, maxCols: 12,
+  desc: DEFAULT_DESC, style: "peint", lang: "en", fw: 256, maxCols: 12, tpl: true,
   moves: {},            // surcharges { id: {on, n} }
   perso: "heros",
   clips: [],            // { id, name, src, iw, ih, cols, rows, ox, oy, gx, gy, sel:[], fps, mode, px, py }
@@ -469,7 +476,7 @@ function loadP() {
   try {
     var raw = localStorage.getItem(LS_KEY); if (!raw) return;
     var s = JSON.parse(raw);
-    ["desc", "style", "lang", "fw", "maxCols", "perso", "cur"].forEach(function (k) { if (s[k] != null) P[k] = s[k]; });
+    ["desc", "style", "lang", "fw", "maxCols", "tpl", "perso", "cur"].forEach(function (k) { if (s[k] != null) P[k] = s[k]; });
     if (s.moves) for (var k in s.moves) if (P.moves[k]) P.moves[k] = s.moves[k];
     if (Array.isArray(s.clips)) P.clips = s.clips.filter(function (c) { return c && c.name; });
     P.clips = P.clips.filter(function (c) { return c.src; });   // les images non sauvées ne sont pas restaurables
@@ -504,15 +511,41 @@ function buildPrompt(m, n) {
   lines.push(fr
     ? "Personnage : EXACTEMENT le même que sur l'image de référence jointe (T-pose) — même design, mêmes couleurs, mêmes proportions. " + P.desc
     : "Character: EXACTLY the same as in the attached reference image (T-pose) — same design, same colors, same proportions. " + P.desc);
-  lines.push(fr
-    ? "Mise en page : " + (rows > 1 ? "grille de " + cols + " colonnes × " + rows + " rangées" : "une seule rangée horizontale de " + n + " cases") +
-      ", cases égales de " + W + "×" + H + " px (planche totale " + (cols * W) + "×" + (rows * H) + " px). Fond 100 % TRANSPARENT (canal alpha). " +
-      "Vue de profil, personnage tourné vers la DROITE, centré dans chaque case, pieds alignés sur une même ligne de sol à ≈92 % de la hauteur de case. " +
-      "Échelle, palette et éclairage STRICTEMENT identiques d'une case à l'autre."
-    : "Layout: " + (rows > 1 ? "a grid of " + cols + " columns × " + rows + " rows" : "a single horizontal row of " + n + " cells") +
-      ", equal cells of " + W + "×" + H + " px (full sheet " + (cols * W) + "×" + (rows * H) + " px). 100% TRANSPARENT background (alpha channel). " +
-      "Side view, character facing RIGHT, centered in each cell, feet aligned on the same ground line at ≈92% of the cell height. " +
-      "STRICTLY identical scale, palette and lighting across all cells.");
+  if (P.tpl) {
+    lines.push(fr
+      ? "GABARIT : deux images sont jointes — (1) la RÉFÉRENCE du personnage (T-pose), (2) le GABARIT de la planche : " +
+        (rows > 1 ? "grille de " + cols + " colonnes × " + rows + " rangées" : "une rangée de " + n + " cases") +
+        ", cases de " + W + "×" + H + " px, planche totale " + (cols * W) + "×" + (rows * H) + " px. " +
+        "Dessine PAR-DESSUS le gabarit en conservant ses dimensions EXACTES : une pose par case, dans l'ordre des numéros (case 1 = image 1)."
+      : "TEMPLATE: two images are attached — (1) the character REFERENCE (T-pose), (2) the sheet TEMPLATE: " +
+        (rows > 1 ? "a grid of " + cols + " columns × " + rows + " rows" : "a single row of " + n + " cells") +
+        ", cells of " + W + "×" + H + " px, full sheet " + (cols * W) + "×" + (rows * H) + " px. " +
+        "Draw OVER the template keeping its EXACT dimensions: one pose per cell, following the cell numbers (cell 1 = frame 1).");
+    lines.push(fr
+      ? "RÈGLES DE POSITIONNEMENT (suivre le gabarit au pixel) : vue de profil, personnage tourné vers la DROITE, le bassin centré sur l'AXE VERTICAL pointillé de sa case ; " +
+        "les pieds posés EXACTEMENT sur la LIGNE VERTE (le sol) ; en pose debout, le sommet de la tête touche la LIGNE ORANGE pointillée — cette échelle est VERROUILLÉE : " +
+        "ne jamais agrandir ni rétrécir le personnage d'une case à l'autre ; pour les poses aériennes (saut, chute), garde la MÊME échelle, seuls les pieds décollent de la ligne verte ; " +
+        "le personnage reste entièrement DANS sa case, rien ne touche les bordures. Palette et éclairage STRICTEMENT identiques sur toutes les cases."
+      : "POSITIONING RULES (follow the template to the pixel): side view, character facing RIGHT, hips centered on the dashed VERTICAL AXIS of each cell; " +
+        "feet planted EXACTLY on the GREEN LINE (the ground); in standing poses the top of the head touches the dashed ORANGE LINE — this scale is LOCKED: " +
+        "never enlarge or shrink the character from one cell to the next; for airborne poses (jump, fall) keep the SAME scale, only the feet lift off the green line; " +
+        "the whole character stays INSIDE its cell, nothing touching the borders. Palette and lighting STRICTLY identical across all cells.");
+    lines.push(fr
+      ? "Les repères du gabarit (bordures de cases, numéros, lignes verte et orange, axes pointillés) sont des GUIDES DE TRAVAIL : ne les reproduis PAS dans l'image finale — " +
+        "remplace tout le fond par du blanc pur uni #FFFFFF sans ombre ni dégradé (ou par de la transparence si ton outil gère le canal alpha)."
+      : "The template marks (cell borders, numbers, green and orange lines, dashed axes) are WORKING GUIDES: do NOT reproduce them in the final image — " +
+        "replace the whole background with pure flat white #FFFFFF, no shadows, no gradients (or with transparency if your tool supports an alpha channel).");
+  } else {
+    lines.push(fr
+      ? "Mise en page : " + (rows > 1 ? "grille de " + cols + " colonnes × " + rows + " rangées" : "une seule rangée horizontale de " + n + " cases") +
+        ", cases égales de " + W + "×" + H + " px (planche totale " + (cols * W) + "×" + (rows * H) + " px). Fond 100 % TRANSPARENT (canal alpha). " +
+        "Vue de profil, personnage tourné vers la DROITE, centré dans chaque case, pieds alignés sur une même ligne de sol à ≈92 % de la hauteur de case. " +
+        "Échelle, palette et éclairage STRICTEMENT identiques d'une case à l'autre."
+      : "Layout: " + (rows > 1 ? "a grid of " + cols + " columns × " + rows + " rows" : "a single horizontal row of " + n + " cells") +
+        ", equal cells of " + W + "×" + H + " px (full sheet " + (cols * W) + "×" + (rows * H) + " px). 100% TRANSPARENT background (alpha channel). " +
+        "Side view, character facing RIGHT, centered in each cell, feet aligned on the same ground line at ≈92% of the cell height. " +
+        "STRICTLY identical scale, palette and lighting across all cells.");
+  }
   lines.push(fr ? "Décomposition image par image :" : "Frame-by-frame breakdown:");
   ranges(n, m.ph).forEach(function (r) {
     var lab = r.a === r.b ? (fr ? "image " + r.a : "frame " + r.a) : (fr ? "images " + r.a + "–" + r.b : "frames " + r.a + "–" + r.b);
@@ -530,17 +563,66 @@ function buildPrompt(m, n) {
 }
 
 function buildBrief() {
+  var tplFr = P.tpl ? "• Joins TOUJOURS 2 images : la T-pose de référence ET le gabarit du mouvement (bouton « ⬇️ Gabarit » sous chaque prompt) — en image à éditer (img2img) si ton outil le permet.\n"
+                    : "• Joins TOUJOURS l'image de référence du personnage (T-pose) à la demande.\n";
+  var tplEn = P.tpl ? "• ALWAYS attach 2 images: the T-pose reference AND the movement's template (\"⬇️ Gabarit\" button under each prompt) — as the image to edit (img2img) if your tool allows it.\n"
+                    : "• ALWAYS attach the character reference image (T-pose) to the request.\n";
+  var chkFr = P.tpl ? "• Vérifie à réception : même visage, mêmes couleurs, pieds sur la ligne verte, tête à la ligne orange (debout), aucun repère du gabarit recopié."
+                    : "• Vérifie à réception : même visage, mêmes couleurs, même échelle, fond transparent, cases régulières.";
+  var chkEn = P.tpl ? "• Check on delivery: same face, same colors, feet on the green line, head at the orange line (standing), no template marks copied into the result."
+                    : "• Check on delivery: same face, same colors, same scale, transparent background, evenly sized cells.";
   return P.lang === "fr"
-    ? "BRIEF GÉNÉRAL (à rappeler à chaque génération) :\n" +
-      "• Joins TOUJOURS l'image de référence du personnage (T-pose) à la demande.\n" +
+    ? "BRIEF GÉNÉRAL (à rappeler à chaque génération) :\n" + tplFr +
       "• Génère UN mouvement par planche, un à la fois.\n" +
-      "• Si ton outil le permet, réutilise le même seed / la même session d'une planche à l'autre.\n" +
-      "• Vérifie à réception : même visage, mêmes couleurs, même échelle, fond transparent, cases régulières."
-    : "GENERAL BRIEF (repeat with every generation):\n" +
-      "• ALWAYS attach the character reference image (T-pose) to the request.\n" +
+      "• Si ton outil le permet, réutilise le même seed / la même session d'une planche à l'autre.\n" + chkFr
+    : "GENERAL BRIEF (repeat with every generation):\n" + tplEn +
       "• Generate ONE movement per sheet, one at a time.\n" +
-      "• If your tool allows it, reuse the same seed / session from one sheet to the next.\n" +
-      "• Check on delivery: same face, same colors, same scale, transparent background, evenly sized cells.";
+      "• If your tool allows it, reuse the same seed / session from one sheet to the next.\n" + chkEn;
+}
+
+/* ---- GABARIT : image-guide à joindre à l'IA (cases, sol, tête, axes) ----
+   Verrouille les positionnements : pieds sur la ligne VERTE (92 %), sommet de
+   la tête debout sur la ligne ORANGE (14 %), bassin sur l'axe central. */
+function buildGabarit(n) {
+  var W = P.fw, H = P.fw, cols = Math.min(n, P.maxCols), rows = Math.ceil(n / cols);
+  var cv = document.createElement("canvas"); cv.width = cols * W; cv.height = rows * H;
+  var x = cv.getContext("2d");
+  x.fillStyle = "#ffffff"; x.fillRect(0, 0, cv.width, cv.height);
+  var lw = Math.max(2, Math.round(W / 128));
+  for (var i = 0; i < n; i++) {
+    var cx0 = (i % cols) * W, cy0 = Math.floor(i / cols) * H;
+    // axe vertical central (bassin)
+    x.strokeStyle = "#b0bec5"; x.lineWidth = 1; x.setLineDash([6, 6]);
+    x.beginPath(); x.moveTo(cx0 + W / 2 + .5, cy0 + 4); x.lineTo(cx0 + W / 2 + .5, cy0 + H - 4); x.stroke();
+    // ligne de tête (hauteur debout — échelle verrouillée)
+    x.strokeStyle = "#ff9100"; x.lineWidth = lw; x.setLineDash([10, 7]);
+    var hy = cy0 + Math.round(H * 0.14);
+    x.beginPath(); x.moveTo(cx0 + 4, hy + .5); x.lineTo(cx0 + W - 4, hy + .5); x.stroke();
+    x.setLineDash([]);
+    // ligne de sol (pieds)
+    x.strokeStyle = "#00c853"; x.lineWidth = lw + 1;
+    var gy = cy0 + Math.round(H * 0.92);
+    x.beginPath(); x.moveTo(cx0, gy + .5); x.lineTo(cx0 + W, gy + .5); x.stroke();
+    // bordure de case
+    x.strokeStyle = "#37474f"; x.lineWidth = 2;
+    x.strokeRect(cx0 + 1, cy0 + 1, W - 2, H - 2);
+    // numéro de case (guide de pose ; le prompt interdit de le recopier) — au-dessus de la ligne de tête
+    x.fillStyle = "#90a4ae"; x.font = "bold " + Math.max(10, Math.round(W * 0.08)) + "px system-ui";
+    x.fillText(String(i + 1), cx0 + Math.round(W * 0.04), cy0 + Math.round(H * 0.105));
+  }
+  return cv;
+}
+function downloadGabarit(m, n) {
+  var cv = buildGabarit(n);
+  var cols = Math.min(n, P.maxCols), rows = Math.ceil(n / cols);
+  cv.toBlob(function (blob) {
+    if (!blob) { alert("Gabarit trop grand pour le navigateur — réduis la taille de case ou le nombre de colonnes."); return; }
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "gabarit-" + m.id + "-" + cols + "x" + rows + "-" + P.fw + "px.png";
+    document.body.appendChild(a); a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+  }, "image/png");
 }
 
 function renderMoves() {
@@ -580,9 +662,13 @@ function renderPrompts() {
     var st = P.moves[m.id]; if (!st.on) return;
     var txt = buildPrompt(m, st.n);
     var d = document.createElement("div"); d.className = "prompt";
-    d.innerHTML = '<div class="ph"><b>' + m.nom + " — " + st.n + ' images</b><span style="flex:1"></span><button class="btn sec mini">📋 Copier</button></div><pre></pre>';
+    d.innerHTML = '<div class="ph"><b>' + m.nom + " — " + st.n + ' images</b><span style="flex:1"></span>' +
+      (P.tpl ? '<button class="btn sec mini tpl">⬇️ Gabarit ' + st.n + ' cases</button>' : "") +
+      '<button class="btn sec mini cp">📋 Copier</button></div><pre></pre>';
     d.querySelector("pre").textContent = txt;
-    d.querySelector("button").addEventListener("click", function () { copyText(txt, this); });
+    d.querySelector(".cp").addEventListener("click", function () { copyText(txt, this); });
+    var tb = d.querySelector(".tpl");
+    if (tb) tb.addEventListener("click", function () { downloadGabarit(m, st.n); });
     box.appendChild(d);
   });
 }
@@ -594,22 +680,94 @@ $("copyAll").addEventListener("click", function () {
   if (typeof window.track === "function") try { window.track("sprites_prompts_copy"); } catch (e) {}
 });
 
-["pDesc", "pStyle", "pLang", "pFw", "pCols"].forEach(function (id) {
+["pDesc", "pStyle", "pLang", "pFw", "pCols", "pTpl"].forEach(function (id) {
   $(id).addEventListener("input", function () {
     P.desc = $("pDesc").value; P.style = $("pStyle").value; P.lang = $("pLang").value;
-    P.fw = Math.max(32, +$("pFw").value || 256); P.maxCols = Math.max(4, +$("pCols").value || 12);
+    P.fw = Math.min(1024, Math.max(32, +$("pFw").value || 256));
+    P.maxCols = Math.min(16, Math.max(4, +$("pCols").value || 12));
+    P.tpl = $("pTpl").checked;
     renderPrompts(); saveP();
   });
 });
+$("pTpl").addEventListener("change", function () { P.tpl = this.checked; renderPrompts(); saveP(); });
 
 /* ====================== ÉTAPE 2 : CALIBREUR DE BOUCLES ==================== */
-var IMGS = {};          // id de clip → Image (mémoire, jamais sérialisé)
-function clipImg(c) {
-  if (IMGS[c.id] && IMGS[c.id].src === c.src) return IMGS[c.id];
-  if (!c.src) return null;
-  var im = new Image(); im.src = c.src; IMGS[c.id] = im;
-  im.onload = function () { renderSheet(); renderStrip(); };
-  return im;
+var IMGS = {};          // id de clip → { src, raw:Image, keyed:Canvas|null } (mémoire, jamais sérialisé)
+
+/* Détourage « fond blanc → transparent » par REMPLISSAGE DEPUIS LES BORDS :
+   seuls les pixels quasi blancs CONNECTÉS au bord deviennent transparents —
+   les blancs internes du personnage (dents, reflets) sont préservés. */
+function keyWhiteCanvas(img) {
+  var w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+  var cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+  var x = cv.getContext("2d", { willReadFrequently: true });
+  x.drawImage(img, 0, 0);
+  var id = x.getImageData(0, 0, w, h), d = id.data, TH = 240;
+  var seen = new Uint8Array(w * h), stack = [];
+  for (var i = 0; i < w; i++) { stack.push(i); stack.push(i + (h - 1) * w); }
+  for (var j = 0; j < h; j++) { stack.push(j * w); stack.push(j * w + w - 1); }
+  while (stack.length) {
+    var p = stack.pop();
+    if (seen[p]) continue; seen[p] = 1;
+    var o = p * 4;
+    if (!(d[o] >= TH && d[o + 1] >= TH && d[o + 2] >= TH && d[o + 3] > 0)) continue;
+    d[o + 3] = 0;
+    var px = p % w;
+    if (px > 0) stack.push(p - 1);
+    if (px < w - 1) stack.push(p + 1);
+    if (p >= w) stack.push(p - w);
+    if (p < (h - 1) * w) stack.push(p + w);
+  }
+  x.putImageData(id, 0, 0);
+  return cv;
+}
+function imgIsOpaque(im) {   // vrai si l'image n'a AUCUN pixel transparent (fond blanc probable)
+  try {
+    var w = im.naturalWidth, h = im.naturalHeight;
+    var cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+    var x = cv.getContext("2d", { willReadFrequently: true });
+    x.drawImage(im, 0, 0);
+    var d = x.getImageData(0, 0, w, h).data;
+    var step4 = 4 * Math.max(1, Math.floor(d.length / 4 / 20000));
+    for (var q = 3; q < d.length; q += step4) if (d[q] < 8) return false;
+    return true;
+  } catch (e) { return false; }
+}
+function clipImg(c) {        // image EFFECTIVE du clip (détourée si c.key)
+  var e = IMGS[c.id];
+  if (!e || e.src !== c.src) {
+    if (!c.src) return null;
+    e = IMGS[c.id] = { src: c.src, raw: new Image(), keyed: null };
+    e.raw.onload = function () { renderSheet(); renderStrip(); rebuildPlayer(); };
+    e.raw.src = c.src;
+  }
+  if (!e.raw.complete || !e.raw.naturalWidth || !c.key) return e.raw;
+  if (!e.keyed) { try { e.keyed = keyWhiteCanvas(e.raw); } catch (err) { return e.raw; } }
+  return e.keyed;
+}
+function clipSrcOut(c) {     // source exportée (détourée si besoin)
+  if (!c.key) return c.src;
+  var im = clipImg(c);
+  if (im && im.toDataURL) { try { return im.toDataURL("image/png"); } catch (e) {} }
+  return c.src;
+}
+/* Après un rechargement, les Image des clips non affichés ne sont pas encore
+   décodées (complete=false) → clipSrcOut retomberait sur le brut NON détouré.
+   On attend donc le chargement de TOUTES les planches avant d'exporter. */
+function ensureClipsLoaded(cb) {
+  var pending = 0;
+  P.clips.forEach(function (c) {
+    if (!c.src) return;
+    clipImg(c);                                  // crée l'entrée IMGS si absente
+    var e = IMGS[c.id];
+    if (e && e.raw && !e.raw.complete) {
+      pending++;
+      var done = function () { if (--pending === 0) cb(); };
+      e.raw.addEventListener("load", done, { once: true });
+      e.raw.addEventListener("error", done, { once: true });
+    }
+  });
+  if (!pending) cb();
 }
 function cellSize(c) {
   var fw = Math.max(1, Math.floor((c.iw - c.ox - c.gx * (c.cols - 1)) / c.cols));
@@ -642,13 +800,18 @@ function addFiles(files) {
           name: mv ? mv.id : (name || "anim"),
           src: rd.result, iw: im.naturalWidth, ih: im.naturalHeight,
           cols: mv ? P.moves[mv.id].n : 12, rows: 1, ox: 0, oy: 0, gx: 0, gy: 0,
-          sel: [], fps: mv ? mv.fps : 12, mode: mv ? mv.mode : "loop", px: 50, py: 100
+          sel: [], fps: mv ? mv.fps : 12, mode: mv ? mv.mode : "loop", px: 50, py: 92
         };
-        if (c.cols > 1 && im.naturalWidth / c.cols < 8) c.cols = 1;
+        // planche générée SUR un gabarit : UNE rangée exacte (hauteur = 1 case pile) → grille connue
+        var exC = P.fw >= 32 && im.naturalWidth % P.fw === 0 ? im.naturalWidth / P.fw : 0;
+        var exact = im.naturalHeight === P.fw && exC >= 2 && exC <= 64;
+        if (exact) { c.cols = exC; c.rows = 1; }
+        else if (c.cols > 1 && im.naturalWidth / c.cols < 8) c.cols = 1;
         c.sel = []; for (var i = 0; i < c.cols * c.rows; i++) c.sel.push(i);
-        IMGS[c.id] = im;
+        c.key = imgIsOpaque(im);                   // fond blanc probable → détourage auto
+        IMGS[c.id] = { src: c.src, raw: im, keyed: null };
         P.clips.push(c); P.cur = P.clips.length - 1;
-        autoDetect(c, true);                       // essaie de trouver la vraie grille
+        if (!exact) autoDetect(c, true);           // sinon : essaie de trouver la vraie grille
         renderClips(); renderClipUI(); saveP();
       };
       im.src = rd.result;
@@ -659,17 +822,22 @@ function addFiles(files) {
 
 /* auto-détection : cherche les gouttières transparentes verticales/horizontales */
 function autoDetect(c, silent) {
-  var im = clipImg(c); if (!im || !im.complete || !im.naturalWidth) return;
+  var im = clipImg(c); if (!im || im.complete === false || im.naturalWidth === 0) return;
   try {
     var cv = document.createElement("canvas"); cv.width = c.iw; cv.height = c.ih;
     var cx = cv.getContext("2d", { willReadFrequently: true });
     cx.drawImage(im, 0, 0);
     var d = cx.getImageData(0, 0, c.iw, c.ih).data;
-    function segments(axisLen, otherLen, alphaAt) {
+    // planche opaque (fond blanc du gabarit) : « vide » = pixel quasi blanc ; sinon « vide » = alpha ≈ 0
+    var transp = 0, step4 = 4 * Math.max(1, Math.floor(d.length / 4 / 20000));
+    for (var q = 3; q < d.length; q += step4) if (d[q] < 8) transp++;
+    var opaque = transp === 0;
+    function isEmptyPx(o) { return opaque ? (d[o] > 243 && d[o + 1] > 243 && d[o + 2] > 243) : d[o + 3] < 9; }
+    function segments(axisLen, otherLen, offAt) {
       var empty = new Array(axisLen), segs = [];
       for (var a = 0; a < axisLen; a++) {
         empty[a] = true;
-        for (var b = 0; b < otherLen; b += 2) if (alphaAt(a, b) > 8) { empty[a] = false; break; }
+        for (var b = 0; b < otherLen; b += 2) if (!isEmptyPx(offAt(a, b))) { empty[a] = false; break; }
       }
       var inSeg = false, st = 0;
       for (var a2 = 0; a2 < axisLen; a2++) {
@@ -679,8 +847,8 @@ function autoDetect(c, silent) {
       if (inSeg) segs.push([st, axisLen - 1]);
       return segs;
     }
-    var colSegs = segments(c.iw, c.ih, function (x, y) { return d[(y * c.iw + x) * 4 + 3]; });
-    var rowSegs = segments(c.ih, c.iw, function (y, x) { return d[(y * c.iw + x) * 4 + 3]; });
+    var colSegs = segments(c.iw, c.ih, function (x, y) { return (y * c.iw + x) * 4; });
+    var rowSegs = segments(c.ih, c.iw, function (y, x) { return (y * c.iw + x) * 4; });
     function apply(segs, isCol) {
       if (segs.length < 2 || segs.length > 32) return false;
       var ws = segs.map(function (s) { return s[1] - s[0] + 1; });
@@ -734,6 +902,7 @@ function renderClipUI() {
   $("cMode").value = c.mode;
   $("cPx").value = c.px; $("cPxV").textContent = c.px;
   $("cPy").value = c.py; $("cPyV").textContent = c.py;
+  $("cKey").checked = !!c.key;
   renderSheet(); renderStrip(); rebuildPlayer();
   renderExport();
 }
@@ -758,6 +927,7 @@ $("cFps").addEventListener("input", function () { var c = curClip(); if (!c) ret
 $("cMode").addEventListener("change", function () { var c = curClip(); if (!c) return; c.mode = $("cMode").value; rebuildPlayer(); renderExport(); saveP(); });
 $("cPx").addEventListener("input", function () { var c = curClip(); if (!c) return; c.px = +$("cPx").value; $("cPxV").textContent = c.px; rebuildPlayer(); saveP(); });
 $("cPy").addEventListener("input", function () { var c = curClip(); if (!c) return; c.py = +$("cPy").value; $("cPyV").textContent = c.py; rebuildPlayer(); saveP(); });
+$("cKey").addEventListener("change", function () { var c = curClip(); if (!c) return; c.key = this.checked; renderSheet(); renderStrip(); rebuildPlayer(); renderExport(); saveP(); });
 
 /* ---- import fichiers ---- */
 $("drop").addEventListener("click", function () { $("fileInp").click(); });
@@ -776,7 +946,7 @@ function renderSheet() {
   var x = cv.getContext("2d");
   x.imageSmoothingEnabled = sc < 1;
   x.clearRect(0, 0, cv.width, cv.height);
-  if (im && im.complete && im.naturalWidth) x.drawImage(im, 0, 0, cv.width, cv.height);
+  if (im && im.complete !== false && im.naturalWidth !== 0) x.drawImage(im, 0, 0, cv.width, cv.height);
   x.strokeStyle = "#f0c64a88"; x.lineWidth = 1;
   var n = c.cols * c.rows;
   for (var i = 0; i < n; i++) {
@@ -802,7 +972,7 @@ function renderStrip() {
     var ord = c.sel.indexOf(i);
     var d = document.createElement("div"); d.className = "cell" + (ord !== -1 ? " on" : "");
     var cv = document.createElement("canvas"); cv.width = tw; cv.height = th;
-    if (im && im.complete && im.naturalWidth) {
+    if (im && im.complete !== false && im.naturalWidth !== 0) {
       var r = cellRect(c, i), x = cv.getContext("2d");
       x.imageSmoothingEnabled = true;
       x.drawImage(im, r.x, r.y, r.w, r.h, 0, 0, tw, th);
@@ -873,7 +1043,7 @@ function tick(ts) {
   // pelure d'oignon : image précédente en transparence
   if ($("onion").checked && c.sel.length > 1) {
     var im = clipImg(c);
-    if (im && im.complete) {
+    if (im && im.complete !== false) {
       var fi = player.frame(), pi = (fi - 1 + c.sel.length) % c.sel.length;
       var r = cellRect(c, c.sel[pi]);
       x.save(); x.globalAlpha = 0.28;
@@ -902,7 +1072,7 @@ function buildClipsDef(withSrc) {
   P.clips.forEach(function (c) {
     if (!c.sel.length || !c.src) return;
     var d = clipDef(c);
-    if (withSrc) d.src = c.src; else d.image = c.name + ".png";
+    if (withSrc) d.src = clipSrcOut(c); else d.image = c.name + ".png";
     out[c.name] = d;
   });
   return out;
@@ -940,7 +1110,8 @@ function download(name, text, type) {
   document.body.appendChild(a); a.click();
   setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 800);
 }
-$("exJS").addEventListener("click", function () {
+$("exJS").addEventListener("click", function () { ensureClipsLoaded(doExportJS); });
+function doExportJS() {
   var clips = buildClipsDef(true);
   if (!Object.keys(clips).length) { $("exMsg").innerHTML = '<span class="warn">Aucun clip prêt : importe et calibre une planche à l\'étape ②.</span>'; return; }
   var id = P.perso || "heros";
@@ -957,7 +1128,7 @@ $("exJS").addEventListener("click", function () {
   download(id + ".sprites.js", js, "text/javascript");
   $("exMsg").innerHTML = '<span class="okmsg">✓ ' + id + ".sprites.js téléchargé (" + Object.keys(clips).length + " clips)</span>";
   if (typeof window.track === "function") try { window.track("sprites_export", { clips: Object.keys(clips).length }); } catch (e) {}
-});
+}
 $("exJSON").addEventListener("click", function () {
   var clips = buildClipsDef(false);
   if (!Object.keys(clips).length) { $("exMsg").innerHTML = '<span class="warn">Aucun clip prêt : importe et calibre une planche à l\'étape ②.</span>'; return; }
@@ -979,7 +1150,7 @@ document.querySelectorAll("#tabs button").forEach(function (b) {
 
 loadP();
 $("pDesc").value = P.desc; $("pStyle").value = P.style; $("pLang").value = P.lang;
-$("pFw").value = P.fw; $("pCols").value = P.maxCols; $("exPerso").value = P.perso;
+$("pFw").value = P.fw; $("pCols").value = P.maxCols; $("pTpl").checked = !!P.tpl; $("exPerso").value = P.perso;
 renderMoves(); renderPrompts(); renderClips(); renderClipUI(); renderExport();
 </script>
 </body>

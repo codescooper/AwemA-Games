@@ -99,6 +99,9 @@
     backdrop-filter:blur(6px); border:1px solid #ffffff26; border-radius:.7rem; padding:.4rem .6rem; }
   #ovBottom .strip { flex-wrap:nowrap; overflow-x:auto; margin-top:.3rem; padding-bottom:.15rem; }
   .cell.warn2::after { content:"⚠"; position:absolute; right:2px; top:0; font-size:.72rem; }
+  .seg { display:flex; border:1px solid #ffffff2e; border-radius:.5rem; overflow:hidden; }
+  .seg button { font:inherit; font-size:.78rem; padding:.25rem .55rem; background:transparent; color:#f3ece0; border:0; cursor:pointer; }
+  .seg button.on { background:var(--gold); color:#0c0805; font-weight:700; }
   .cell.dragover { outline:2px dashed var(--gold); }
   #sheetBox canvas { max-width:none; }
   @media (max-width:760px) { .ovp, .ovp.l, .ovp.r { width:min(80vw, 274px); } #stage { height:calc(100dvh - 190px); } }
@@ -220,12 +223,13 @@
 
     <div id="ovBottom">
       <div class="transport" style="margin:0">
+        <div class="seg"><button id="vmAnim" class="on">🎬 Boucle</button><button id="vmSheet">🗺️ Planche</button></div>
         <button class="btn mini" id="btnPlay">⏸</button>
         <button class="btn sec mini" id="btnPrev">⏮</button>
         <button class="btn sec mini" id="btnNext">⏭</button>
         <span id="frameInfo" class="muted">—</span>
         <span style="flex:1"></span>
-        <label>zoom <select id="zoom"><option value="fit">ajusté</option><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option><option value="4">4×</option><option value="6">6×</option></select></label>
+        <label>zoom <select id="zoom"><option value="fit">ajusté</option><option value="1">1×</option><option value="2">2×</option><option value="3">3×</option><option value="4">4×</option><option value="6">6×</option><option value="libre" hidden>libre</option></select></label>
         <label>fond <select id="bgSel"><option value="checker">damier</option><option value="#0c0805">nuit</option><option value="#e8e2d4">clair</option><option value="#2f8f4f">vert</option></select></label>
         <label><input type="checkbox" id="onion"> pelure</label>
         <label><input type="checkbox" id="flip"> miroir</label>
@@ -1148,7 +1152,50 @@ function drawChecker(x, w, h) {
     x.fillRect(i, j, s, s);
   }
 }
-var DRAG = { mode: null, cell: -1, sx: 0, sy: 0, start: null, geom: null };
+var DRAG = { mode: null, cell: -1, sx: 0, sy: 0, start: null, geom: null, moved: false, v0: null };
+/* Vue libre : pan (glisser le fond), zoom molette (VIEW.z ; null = ajusté), mode Boucle/Planche. */
+var VIEW = { x: 0, y: 0, z: null, mode: "anim" };
+function resetView() { VIEW.x = 0; VIEW.y = 0; VIEW.z = null; $("zoom").value = "fit"; }
+function viewBase(c, z) {   // origine "à plat" (sans pan) + zoom ajusté, selon le mode
+  var cv = $("prev");
+  var barH = ($("ovBottom").offsetHeight || 60) + 26;
+  var availW = cv.width - 60, availH = cv.height - 34 - barH;
+  if (VIEW.mode === "sheet") {
+    return { x: (cv.width - c.iw * z) / 2, y: 34 + Math.max(0, (availH - c.ih * z) / 2),
+             fitZ: Math.max(0.02, Math.min(availW / c.iw, availH / c.ih)) };
+  }
+  var s = cellSize(c);
+  return { x: (cv.width - s.w * z) / 2, y: Math.max(34, 34 + (availH - s.h * z) / 2),
+           fitZ: Math.max(0.05, Math.min(availW * 0.92 / s.w, availH * 0.92 / s.h)) };
+}
+/* mode Planche : toute la feuille + grille par-dessus, pan/zoom libres, clic = inclure/retirer */
+function drawSheetMode(x, cv, c) {
+  var z = VIEW.z != null ? VIEW.z : viewBase(c, 1).fitZ;
+  var vb = viewBase(c, z);
+  var ox = vb.x + VIEW.x, oy = vb.y + VIEW.y;
+  var im = clipImg(c);
+  if (im && im.complete !== false && im.naturalWidth !== 0) {
+    x.imageSmoothingEnabled = z < 1;
+    x.drawImage(im, ox, oy, c.iw * z, c.ih * z);
+  }
+  var n = Math.min(c.cols * c.rows, 200);
+  var cur = (player && c.sel.length) ? c.sel[player.frame()] : -1;
+  for (var i = 0; i < n; i++) {
+    var r = cellRect(c, i);
+    var rx = ox + r.x * z, ry = oy + r.y * z, rw = r.w * z, rh = r.h * z;
+    var ord = c.sel.indexOf(i);
+    x.strokeStyle = i === cur ? "#2fd6a6" : (ord !== -1 ? "#f0c64acc" : "#f0c64a55");
+    x.lineWidth = i === cur ? 2 : 1;
+    x.strokeRect(rx + .5, ry + .5, rw - 1, rh - 1);
+    if (ord !== -1) {
+      x.fillStyle = "#f0c64a"; x.fillRect(rx + 2, ry + 2, 22, 14);
+      x.fillStyle = "#0c0805"; x.font = "bold 10px monospace"; x.fillText(String(ord + 1), rx + 5, ry + 13);
+      if (frameWarn(c, i)) { x.fillStyle = "#ff5544"; x.font = "bold 13px system-ui"; x.fillText("⚠", rx + rw - 17, ry + 15); }
+    }
+  }
+  $("frameInfo").textContent = "planche " + c.iw + "×" + c.ih + " px · grille " + c.cols + "×" + c.rows + " · " + c.sel.length + " image(s)";
+  DRAG.geom = { sheet: true, ox: ox, oy: oy, z: z };
+}
 var lastT = 0;
 function tick(ts) {
   requestAnimationFrame(tick);
@@ -1159,21 +1206,21 @@ function tick(ts) {
     cv.width = st.clientWidth; cv.height = st.clientHeight;
   }
   var c = curClip(), x = cv.getContext("2d");
-  if (!c || !player || !c.sel.length) { renderPreviewStatic(); return; }
+  if (!c) { renderPreviewStatic(); return; }
   if (repackDirty) { repackDirty = false; rebuildPlayer(); }
-  if (playing) player.update(dt);
-  else if (stepHold) { player.update(stepHold / c.fps); stepHold = 0; }
-  var s = cellSize(c);
   var bg = $("bgSel").value;
   if (bg === "checker") drawChecker(x, cv.width, cv.height);
   else { x.fillStyle = bg; x.fillRect(0, 0, cv.width, cv.height); }
-  // boîte de la case centrée dans la scène (marge basse = vraie hauteur de la barre)
-  var zsel = $("zoom").value;
-  var barH = ($("ovBottom").offsetHeight || 60) + 26;
-  var availW = cv.width - 60, availH = cv.height - 34 - barH;
-  var z = zsel === "fit" ? Math.max(0.05, Math.min(availW * 0.92 / s.w, availH * 0.92 / s.h)) : +zsel;
+  if (VIEW.mode === "sheet") { drawSheetMode(x, cv, c); return; }
+  if (!player || !c.sel.length) { renderPreviewStatic(); return; }
+  if (playing) player.update(dt);
+  else if (stepHold) { player.update(stepHold / c.fps); stepHold = 0; }
+  var s = cellSize(c);
+  // boîte de la case : zoom (molette/menu) + pan libres
+  var z = VIEW.z != null ? VIEW.z : viewBase(c, 1).fitZ;
+  var vb = viewBase(c, z);
   var bw = s.w * z, bh = s.h * z;
-  var bx = (cv.width - bw) / 2, by = Math.max(34, 34 + (availH - bh) / 2);
+  var bx = vb.x + VIEW.x, by = vb.y + VIEW.y;
   var gx = bx + bw * c.px / 100, gy = by + bh * c.py / 100;
   // limites de la colonne (tout ce qui sort est rogné, comme à l'export)
   x.strokeStyle = "#ffffff33"; x.lineWidth = 1;
@@ -1214,21 +1261,36 @@ $("btnPlay").addEventListener("click", function () { playing = !playing; this.te
 $("btnPrev").addEventListener("click", function () { playing = false; $("btnPlay").textContent = "▶"; stepHold = -1; });
 $("btnNext").addEventListener("click", function () { playing = false; $("btnPlay").textContent = "▶"; stepHold = 1; });
 
-/* ---- glisser-déposer dans la scène : sprite = décalage par image · croix = pivot ---- */
+/* ---- interactions de la scène : sprite = décalage · croix = pivot · fond = PAN ·
+        molette = zoom · double-clic = recadrer · mode Planche : pan + clic sur case ---- */
 (function () {
   var cvp = $("prev");
   cvp.addEventListener("pointerdown", function (ev) {
-    var c = curClip(); if (!c || !player || !DRAG.geom) return;
+    var c = curClip(); if (!c || !DRAG.geom) return;
     try { cvp.setPointerCapture(ev.pointerId); } catch (e) {}
     var r = cvp.getBoundingClientRect();
     var mx = ev.clientX - r.left, my = ev.clientY - r.top, g = DRAG.geom;
-    if (Math.hypot(mx - g.gx, my - g.gy) < 16) DRAG.mode = "pivot";
-    else {
+    DRAG.moved = false;
+    // le drag d'image ne se déclenche que sur les PIXELS du sprite (bbox + marge) :
+    // ainsi, même à fort zoom (boîte plein écran), le reste de la scène sert au pan
+    var surSprite = false;
+    if (!g.sheet && player && c.sel.length) {
+      var cell0 = c.sel[player.frame()];
+      var bbm = cellBBoxes(c), b = bbm && bbm[cell0];
+      var o0 = (c.offs || {})[cell0] || [0, 0], M = 14;
+      if (b) surSprite = mx >= g.bx + (b.minx + o0[0]) * g.z - M && mx <= g.bx + (b.maxx + o0[0] + 1) * g.z + M &&
+                         my >= g.by + (b.miny + o0[1]) * g.z - M && my <= g.by + (b.maxy + o0[1] + 1) * g.z + M;
+      else surSprite = mx >= g.bx && mx <= g.bx + g.bw && my >= g.by && my <= g.by + g.bh;
+    }
+    if (g.sheet) DRAG.mode = "pan";
+    else if (Math.hypot(mx - g.gx, my - g.gy) < 16) DRAG.mode = "pivot";
+    else if (surSprite) {
       DRAG.mode = "frame";
       if (playing) { playing = false; $("btnPlay").textContent = "▶"; }
       DRAG.cell = c.sel[player.frame()];
       DRAG.start = ((c.offs || {})[DRAG.cell] || [0, 0]).slice();
-    }
+    } else DRAG.mode = "pan";
+    if (DRAG.mode === "pan") DRAG.v0 = [VIEW.x, VIEW.y];
     DRAG.sx = mx; DRAG.sy = my;
     cvp.classList.add("dragging");
     ev.preventDefault();
@@ -1238,12 +1300,15 @@ $("btnNext").addEventListener("click", function () { playing = false; $("btnPlay
     var c = curClip(); if (!c || !DRAG.geom) return;
     var r = cvp.getBoundingClientRect();
     var mx = ev.clientX - r.left, my = ev.clientY - r.top, g = DRAG.geom;
-    if (DRAG.mode === "pivot") {
+    if (Math.hypot(mx - DRAG.sx, my - DRAG.sy) > 4) DRAG.moved = true;
+    if (DRAG.mode === "pan") {
+      VIEW.x = DRAG.v0[0] + (mx - DRAG.sx); VIEW.y = DRAG.v0[1] + (my - DRAG.sy);
+    } else if (DRAG.mode === "pivot") {
       c.px = Math.max(0, Math.min(100, Math.round((mx - g.bx) / g.bw * 100)));
       c.py = Math.max(0, Math.min(100, Math.round((my - g.by) / g.bh * 100)));
       $("cPx").value = c.px; $("cPxV").textContent = c.px;
       $("cPy").value = c.py; $("cPyV").textContent = c.py;
-      // le pivot ne change pas la planche : on met à jour le def EN PLACE (pas de rebuild → la lecture continue)
+      // le pivot ne change pas la planche : def mis à jour EN PLACE (pas de rebuild → la lecture continue)
       if (pvDef && pvClipId === c.id && pvDef.clips[c.name]) pvDef.clips[c.name].pivot = [c.px / 100, c.py / 100];
       else repackDirty = true;
     } else {
@@ -1252,15 +1317,67 @@ $("btnNext").addEventListener("click", function () { playing = false; $("btnPlay
       repackDirty = true;
     }
   });
-  function endDrag() {
+  function endDrag(ev) {
     if (!DRAG.mode) return;
-    DRAG.mode = null;
+    var mode = DRAG.mode; DRAG.mode = null;
     cvp.classList.remove("dragging");
-    renderStrip(); saveP();
+    // mode Planche : un CLIC (sans déplacement) sur une case = inclure/retirer
+    if (mode === "pan" && !DRAG.moved && DRAG.geom && DRAG.geom.sheet && ev && ev.clientX != null) {
+      var c = curClip(), g = DRAG.geom;
+      if (c) {
+        var r = cvp.getBoundingClientRect();
+        var wx = (ev.clientX - r.left - g.ox) / g.z, wy = (ev.clientY - r.top - g.oy) / g.z;
+        var n = Math.min(c.cols * c.rows, 200);
+        for (var i = 0; i < n; i++) {
+          var rc = cellRect(c, i);
+          if (wx >= rc.x && wx < rc.x + rc.w && wy >= rc.y && wy < rc.y + rc.h) {
+            var k = c.sel.indexOf(i);
+            if (k === -1) c.sel.push(i); else c.sel.splice(k, 1);
+            renderSheet(); rebuildPlayer(); renderClips(); renderExport();
+            break;
+          }
+        }
+      }
+    }
+    if (mode !== "pan" || DRAG.geom && DRAG.geom.sheet) renderStrip();
+    saveP();
   }
   cvp.addEventListener("pointerup", endDrag);
   cvp.addEventListener("pointercancel", endDrag);
+  /* molette = zoom centré sur le curseur */
+  $("stage").addEventListener("wheel", function (ev) {
+    var c = curClip(); if (!c || !DRAG.geom) return;
+    ev.preventDefault();
+    var g = DRAG.geom, r = cvp.getBoundingClientRect();
+    var mx = ev.clientX - r.left, my = ev.clientY - r.top;
+    var zOld = g.z, zNew = Math.max(0.05, Math.min(24, zOld * (ev.deltaY < 0 ? 1.15 : 1 / 1.15)));
+    var ox = g.sheet ? g.ox : g.bx, oy = g.sheet ? g.oy : g.by;
+    var wx = (mx - ox) / zOld, wy = (my - oy) / zOld;          // point sous le curseur
+    VIEW.z = zNew;
+    var vb = viewBase(c, zNew);
+    VIEW.x = (mx - wx * zNew) - vb.x;                           // garder ce point sous le curseur
+    VIEW.y = (my - wy * zNew) - vb.y;
+    $("zoom").value = "libre";
+  }, { passive: false });
+  /* double-clic = recadrer (zoom ajusté, pan remis à zéro) */
+  cvp.addEventListener("dblclick", function () { resetView(); });
 })();
+
+/* ---- bascule Boucle / Planche + menu zoom ---- */
+var HINT_ANIM = '🖱️ glisse le <b>sprite</b> pour corriger son décalage · glisse la <b style="color:var(--fire)">croix</b> pour le pivot · fond = déplacer · molette = zoom · double-clic = recadrer';
+var HINT_SHEET = '🗺️ Mode planche : glisse pour te déplacer · molette = zoom · clic sur une case = inclure/retirer · double-clic = recadrer';
+function setVm() {
+  $("vmAnim").classList.toggle("on", VIEW.mode === "anim");
+  $("vmSheet").classList.toggle("on", VIEW.mode === "sheet");
+  $("hint").innerHTML = VIEW.mode === "sheet" ? HINT_SHEET : HINT_ANIM;
+}
+$("vmAnim").addEventListener("click", function () { VIEW.mode = "anim"; resetView(); setVm(); });
+$("vmSheet").addEventListener("click", function () { VIEW.mode = "sheet"; resetView(); setVm(); });
+$("zoom").addEventListener("change", function () {
+  if (this.value === "fit") resetView();
+  else if (this.value !== "libre") { VIEW.z = +this.value; }
+});
+setVm();
 
 /* ---- clavier : flèches = décalage ±1 px (Maj ±10), Espace = lecture ---- */
 document.addEventListener("keydown", function (ev) {

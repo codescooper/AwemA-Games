@@ -185,6 +185,7 @@
           <div class="gr">
             <label>Colonnes</label><input type="number" id="gCols" min="1" max="64" value="12">
             <button class="btn sec mini" id="gAuto">🪄 Auto</button>
+            <label>Cadres</label><button class="btn sec mini" id="gRectReset">↺ Uniformes</button><span></span>
             <label>Rangées</label><input type="number" id="gRows" min="1" max="16" value="1"><span></span>
             <label>Marge X/Y</label><div class="row" style="gap:.3rem"><input type="number" id="gOx" min="0" value="0"><input type="number" id="gOy" min="0" value="0"></div><span></span>
             <label>Espacement</label><div class="row" style="gap:.3rem"><input type="number" id="gGx" min="0" value="0"><input type="number" id="gGy" min="0" value="0"></div><span></span>
@@ -803,9 +804,13 @@ function cellSize(c) {
   return { w: fw, h: fh };
 }
 function cellRect(c, i) {
+  var rr = c.rects && c.rects[i];   // cadre LIBRE par image (déplacé/recadré à la main)
+  if (rr) return { x: rr[0], y: rr[1], w: Math.max(8, rr[2]), h: Math.max(8, rr[3]) };
   var s = cellSize(c);
   return { x: c.ox + (i % c.cols) * (s.w + c.gx), y: c.oy + Math.floor(i / c.cols) * (s.h + c.gy), w: s.w, h: s.h };
 }
+/* un cadre plus petit/grand que la case de sortie est centré dedans (le contenu reste en pixels 1:1) */
+function rectPad(c, r) { var s = cellSize(c); return { x: Math.round((s.w - r.w) / 2), y: Math.round((s.h - r.h) / 2) }; }
 function curClip() { return P.cur >= 0 ? P.clips[P.cur] : null; }
 
 function guessMove(name) {
@@ -828,7 +833,7 @@ function addFiles(files) {
           name: mv ? mv.id : (name || "anim"),
           src: rd.result, iw: im.naturalWidth, ih: im.naturalHeight,
           cols: mv ? P.moves[mv.id].n : 12, rows: 1, ox: 0, oy: 0, gx: 0, gy: 0,
-          sel: [], offs: {}, fps: mv ? mv.fps : 12, mode: mv ? mv.mode : "loop", px: 50, py: 92
+          sel: [], offs: {}, rects: {}, fps: mv ? mv.fps : 12, mode: mv ? mv.mode : "loop", px: 50, py: 92
         };
         // planche générée SUR un gabarit : UNE rangée exacte (hauteur = 1 case pile) → grille connue
         var exC = P.fw >= 32 && im.naturalWidth % P.fw === 0 ? im.naturalWidth / P.fw : 0;
@@ -938,7 +943,9 @@ function renderClipUI() {
 ["gCols", "gRows", "gOx", "gOy", "gGx", "gGy"].forEach(function (id) {
   $(id).addEventListener("input", function () {
     var c = curClip(); if (!c) return;
+    var colsAv = c.cols, rowsAv = c.rows;
     c.cols = Math.max(1, +$("gCols").value || 1); c.rows = Math.max(1, +$("gRows").value || 1);
+    if (c.cols !== colsAv || c.rows !== rowsAv) c.rects = {};   // les indices changent de sens
     c.ox = Math.max(0, +$("gOx").value || 0); c.oy = Math.max(0, +$("gOy").value || 0);
     c.gx = Math.max(0, +$("gGx").value || 0); c.gy = Math.max(0, +$("gGy").value || 0);
     c.sel = c.sel.filter(function (i) { return i < c.cols * c.rows; });
@@ -948,7 +955,11 @@ function renderClipUI() {
     renderSheet(); renderStrip(); rebuildPlayer(); renderClips(); saveP();
   });
 });
-$("gAuto").addEventListener("click", function () { var c = curClip(); if (c) autoDetect(c); renderClips(); });
+$("gAuto").addEventListener("click", function () { var c = curClip(); if (c) { c.rects = {}; autoDetect(c); } renderClips(); });
+$("gRectReset").addEventListener("click", function () {
+  var c = curClip(); if (!c) return;
+  c.rects = {}; repackDirty = true; renderSheet(); renderStrip(); saveP();
+});
 
 $("cName").addEventListener("input", function () { var c = curClip(); if (!c) return; c.name = $("cName").value.trim() || "anim"; renderClips(); renderExport(); saveP(); });
 $("cFps").addEventListener("input", function () { var c = curClip(); if (!c) return; c.fps = +$("cFps").value; $("cFpsV").textContent = c.fps; rebuildPlayer(); renderExport(); saveP(); });
@@ -1052,7 +1063,7 @@ $("selRev").addEventListener("click", function () { var c = curClip(); if (!c) r
    Le remède aux micro-décalages : on mesure le CONTENU réel de chaque case
    (pixels non transparents), on le recale (sol + axe), et l'export reconstruit
    une planche propre case par case (aucun débordement possible). */
-function bbSig(c) { return [c.src ? c.src.length : 0, c.key ? 1 : 0, c.cols, c.rows, c.ox, c.oy, c.gx, c.gy].join("|"); }
+function bbSig(c) { return [c.src ? c.src.length : 0, c.key ? 1 : 0, c.cols, c.rows, c.ox, c.oy, c.gx, c.gy, JSON.stringify(c.rects || {})].join("|"); }
 function cellBBoxes(c) {
   var e = IMGS[c.id], sig = bbSig(c);
   if (e && e.bb && e.bb.sig === sig) return e.bb.map;
@@ -1068,10 +1079,11 @@ function cellBBoxes(c) {
     for (var i = 0; i < n; i++) {
       var r = cellRect(c, i);
       var minx = 1e9, maxx = -1, miny = 1e9, maxy = -1, sumx = 0, suma = 0;
+      var x0 = Math.max(0, r.x), y0 = Math.max(0, r.y);
       var x1 = Math.min(r.x + r.w, c.iw), y1 = Math.min(r.y + r.h, c.ih);
-      for (var yy = r.y; yy < y1; yy++) {
+      for (var yy = y0; yy < y1; yy++) {
         var row = yy * c.iw;
-        for (var xx = r.x; xx < x1; xx++) {
+        for (var xx = x0; xx < x1; xx++) {
           var a = data[(row + xx) * 4 + 3];
           if (a > 8) {
             var lx = xx - r.x, ly = yy - r.y;
@@ -1093,15 +1105,18 @@ function autoAlign(c) {   // pieds de chaque image sur la ligne de sol (pivot Y)
   c.offs = c.offs || {};
   c.sel.forEach(function (cell) {
     var b = bb[cell]; if (!b) return;
-    c.offs[cell] = [Math.round(s.w * c.px / 100 - b.cx), Math.round(s.h * c.py / 100 - (b.maxy + 1))];
+    var p = rectPad(c, cellRect(c, cell));
+    c.offs[cell] = [Math.round(s.w * c.px / 100 - (b.cx + p.x)), Math.round(s.h * c.py / 100 - (b.maxy + p.y + 1))];
   });
   return true;
 }
-function frameWarn(c, cell) {   // vrai si le dessin touche/déborde de sa case (source tronquée ou décalage trop fort)
+function frameWarn(c, cell) {   // vrai si le dessin touche/déborde de son cadre ou de sa case de sortie
   var bb = cellBBoxes(c); if (!bb || !bb[cell]) return false;
   var b = bb[cell], s = cellSize(c), o = (c.offs || {})[cell] || [0, 0];
-  return b.minx === 0 || b.miny === 0 || b.maxx >= s.w - 1 || b.maxy >= s.h - 1 ||
-         b.minx + o[0] < 0 || b.maxx + o[0] > s.w - 1 || b.miny + o[1] < 0 || b.maxy + o[1] > s.h - 1;
+  var r = cellRect(c, cell), p = rectPad(c, r);
+  var srcCut = b.minx === 0 || b.miny === 0 || b.maxx >= r.w - 1 || b.maxy >= r.h - 1;   // le CADRE coupe le dessin
+  return srcCut || b.minx + p.x + o[0] < 0 || b.maxx + p.x + o[0] > s.w - 1 ||
+         b.miny + p.y + o[1] < 0 || b.maxy + p.y + o[1] > s.h - 1;
 }
 function repackClip(c) {   // reconstruit la planche : 1 rangée, contenu recalé, rogné à sa case
   var s = cellSize(c);
@@ -1111,10 +1126,10 @@ function repackClip(c) {   // reconstruit la planche : 1 rangée, contenu recal�
   var im = clipImg(c);
   if (!im || im.complete === false || im.naturalWidth === 0) return cv;
   c.sel.forEach(function (cell, i) {
-    var r = cellRect(c, cell), o = (c.offs || {})[cell] || [0, 0];
+    var r = cellRect(c, cell), o = (c.offs || {})[cell] || [0, 0], p = rectPad(c, r);
     x.save();
     x.beginPath(); x.rect(i * s.w, 0, s.w, s.h); x.clip();
-    x.drawImage(im, r.x, r.y, r.w, r.h, i * s.w + o[0], o[1], r.w, r.h);
+    x.drawImage(im, r.x, r.y, r.w, r.h, i * s.w + p.x + o[0], p.y + o[1], r.w, r.h);
     x.restore();
   });
   return cv;
@@ -1180,23 +1195,32 @@ function drawSheetMode(x, cv, c) {
   }
   var n = Math.min(c.cols * c.rows, 200);
   var cur = (player && c.sel.length) ? c.sel[player.frame()] : -1;
+  var enDragRect = DRAG.mode === "rectmove" || DRAG.mode === "rectsize";   // (les ⚠ coûtent cher : recalcul après le geste)
   for (var i = 0; i < n; i++) {
     var r = cellRect(c, i);
     var rx = ox + r.x * z, ry = oy + r.y * z, rw = r.w * z, rh = r.h * z;
     var ord = c.sel.indexOf(i);
+    var custom = c.rects && c.rects[i];
     x.strokeStyle = i === cur ? "#2fd6a6" : (ord !== -1 ? "#f0c64acc" : "#f0c64a55");
     x.lineWidth = i === cur ? 2 : 1;
+    if (custom) x.setLineDash([7, 4]);
     x.strokeRect(rx + .5, ry + .5, rw - 1, rh - 1);
+    x.setLineDash([]);
+    // poignées d'angle (recadrage) sur les cadres inclus
     if (ord !== -1) {
+      x.fillStyle = i === cur ? "#2fd6a6" : "#f0c64a";
+      [[rx, ry], [rx + rw, ry], [rx, ry + rh], [rx + rw, ry + rh]].forEach(function (h) {
+        x.fillRect(h[0] - 4, h[1] - 4, 8, 8);
+      });
       x.fillStyle = "#f0c64a"; x.fillRect(rx + 2, ry + 2, 22, 14);
       x.fillStyle = "#0c0805"; x.font = "bold 10px monospace"; x.fillText(String(ord + 1), rx + 5, ry + 13);
-      if (frameWarn(c, i)) { x.fillStyle = "#ff5544"; x.font = "bold 13px system-ui"; x.fillText("⚠", rx + rw - 17, ry + 15); }
+      if (!enDragRect && frameWarn(c, i)) { x.fillStyle = "#ff5544"; x.font = "bold 13px system-ui"; x.fillText("⚠", rx + rw - 17, ry + 15); }
     }
   }
   $("frameInfo").textContent = "planche " + c.iw + "×" + c.ih + " px · grille " + c.cols + "×" + c.rows + " · " + c.sel.length + " image(s)";
   DRAG.geom = { sheet: true, ox: ox, oy: oy, z: z };
 }
-var lastT = 0;
+var lastT = 0, lastNudge = -1e9;
 function tick(ts) {
   requestAnimationFrame(tick);
   var dt = Math.min(0.05, (ts - lastT) / 1000 || 0); lastT = ts;
@@ -1242,6 +1266,18 @@ function tick(ts) {
     }
     x.restore();
   }
+  // FANTÔMES pendant le repositionnement (astuce d'animateur) : toutes les autres
+  // images de la boucle en opacité réduite, pour caler la pose sur le cycle
+  if (pvRepack && c.sel.length > 1 && (DRAG.mode === "frame" || ts - lastNudge < 900)) {
+    var fiG = player.frame();
+    x.save(); x.globalAlpha = 0.13; x.imageSmoothingEnabled = z < 1;
+    if ($("flip").checked) { x.translate(gx, 0); x.scale(-1, 1); x.translate(-gx, 0); }
+    for (var jG = 0; jG < c.sel.length; jG++) {
+      if (jG === fiG) continue;
+      x.drawImage(pvRepack, jG * s.w, 0, s.w, s.h, bx, by, bw, bh);
+    }
+    x.restore();
+  }
   player.draw(x, gx, gy, { scale: z, flipX: $("flip").checked, smooth: z < 1 });
   // croix de pivot (poignée de glisser)
   x.strokeStyle = "#ff7a3c"; x.lineWidth = 1.5;
@@ -1271,18 +1307,39 @@ $("btnNext").addEventListener("click", function () { playing = false; $("btnPlay
     var r = cvp.getBoundingClientRect();
     var mx = ev.clientX - r.left, my = ev.clientY - r.top, g = DRAG.geom;
     DRAG.moved = false;
-    // le drag d'image ne se déclenche que sur les PIXELS du sprite (bbox + marge) :
+    // le drag d'image ne se déclenche que sur les PIXELS du sprite (bbox + marge + décalage + centrage du cadre) :
     // ainsi, même à fort zoom (boîte plein écran), le reste de la scène sert au pan
     var surSprite = false;
     if (!g.sheet && player && c.sel.length) {
       var cell0 = c.sel[player.frame()];
       var bbm = cellBBoxes(c), b = bbm && bbm[cell0];
       var o0 = (c.offs || {})[cell0] || [0, 0], M = 14;
-      if (b) surSprite = mx >= g.bx + (b.minx + o0[0]) * g.z - M && mx <= g.bx + (b.maxx + o0[0] + 1) * g.z + M &&
-                         my >= g.by + (b.miny + o0[1]) * g.z - M && my <= g.by + (b.maxy + o0[1] + 1) * g.z + M;
+      var p0 = rectPad(c, cellRect(c, cell0));
+      if (b) surSprite = mx >= g.bx + (b.minx + p0.x + o0[0]) * g.z - M && mx <= g.bx + (b.maxx + p0.x + o0[0] + 1) * g.z + M &&
+                         my >= g.by + (b.miny + p0.y + o0[1]) * g.z - M && my <= g.by + (b.maxy + p0.y + o0[1] + 1) * g.z + M;
       else surSprite = mx >= g.bx && mx <= g.bx + g.bw && my >= g.by && my <= g.by + g.bh;
     }
-    if (g.sheet) DRAG.mode = "pan";
+    if (g.sheet) {
+      // mode Planche : poignée d'angle = RECADRER · intérieur d'un cadre = DÉPLACER · sinon pan
+      var wx = (mx - g.ox) / g.z, wy = (my - g.oy) / g.z, tol = 10 / g.z;
+      var hit = null, n0 = Math.min(c.cols * c.rows, 200);
+      for (var i0 = 0; i0 < n0 && !hit; i0++) {
+        if (c.sel.indexOf(i0) === -1) continue;
+        var rc0 = cellRect(c, i0);
+        var corners = [[rc0.x, rc0.y, 0], [rc0.x + rc0.w, rc0.y, 1], [rc0.x, rc0.y + rc0.h, 2], [rc0.x + rc0.w, rc0.y + rc0.h, 3]];
+        for (var k0 = 0; k0 < 4; k0++)
+          if (Math.abs(wx - corners[k0][0]) < tol && Math.abs(wy - corners[k0][1]) < tol) { hit = { t: "size", cell: i0, corner: corners[k0][2], r: rc0 }; break; }
+      }
+      if (!hit) for (var i1 = 0; i1 < n0 && !hit; i1++) {
+        var rc1 = cellRect(c, i1);
+        if (wx >= rc1.x && wx < rc1.x + rc1.w && wy >= rc1.y && wy < rc1.y + rc1.h) hit = { t: "move", cell: i1, r: rc1 };
+      }
+      if (hit) {
+        DRAG.mode = hit.t === "size" ? "rectsize" : "rectmove";
+        DRAG.cell = hit.cell; DRAG.corner = hit.corner;
+        DRAG.start = [hit.r.x, hit.r.y, hit.r.w, hit.r.h];
+      } else DRAG.mode = "pan";
+    }
     else if (Math.hypot(mx - g.gx, my - g.gy) < 16) DRAG.mode = "pivot";
     else if (surSprite) {
       DRAG.mode = "frame";
@@ -1303,6 +1360,20 @@ $("btnNext").addEventListener("click", function () { playing = false; $("btnPlay
     if (Math.hypot(mx - DRAG.sx, my - DRAG.sy) > 4) DRAG.moved = true;
     if (DRAG.mode === "pan") {
       VIEW.x = DRAG.v0[0] + (mx - DRAG.sx); VIEW.y = DRAG.v0[1] + (my - DRAG.sy);
+    } else if (DRAG.mode === "rectmove" || DRAG.mode === "rectsize") {
+      var ddx = Math.round((mx - DRAG.sx) / g.z), ddy = Math.round((my - DRAG.sy) / g.z);
+      var s0 = DRAG.start, nr;
+      if (DRAG.mode === "rectmove") nr = [s0[0] + ddx, s0[1] + ddy, s0[2], s0[3]];
+      else {   // recadrage par la poignée saisie (0 tl · 1 tr · 2 bl · 3 br)
+        var nx = s0[0], ny = s0[1], nw = s0[2], nh = s0[3];
+        if (DRAG.corner === 0 || DRAG.corner === 2) { nx += ddx; nw -= ddx; } else nw += ddx;
+        if (DRAG.corner === 0 || DRAG.corner === 1) { ny += ddy; nh -= ddy; } else nh += ddy;
+        if (nw < 8) { nw = 8; } if (nh < 8) { nh = 8; }
+        nr = [nx, ny, nw, nh];
+      }
+      c.rects = c.rects || {};
+      c.rects[DRAG.cell] = nr;
+      repackDirty = true;
     } else if (DRAG.mode === "pivot") {
       c.px = Math.max(0, Math.min(100, Math.round((mx - g.bx) / g.bw * 100)));
       c.py = Math.max(0, Math.min(100, Math.round((my - g.by) / g.bh * 100)));
@@ -1321,24 +1392,26 @@ $("btnNext").addEventListener("click", function () { playing = false; $("btnPlay
     if (!DRAG.mode) return;
     var mode = DRAG.mode; DRAG.mode = null;
     cvp.classList.remove("dragging");
-    // mode Planche : un CLIC (sans déplacement) sur une case = inclure/retirer
-    if (mode === "pan" && !DRAG.moved && DRAG.geom && DRAG.geom.sheet && ev && ev.clientX != null) {
-      var c = curClip(), g = DRAG.geom;
-      if (c) {
+    // mode Planche : un CLIC (sans déplacement) = inclure/retirer la case visée
+    if (!DRAG.moved && DRAG.geom && DRAG.geom.sheet && (mode === "pan" || mode === "rectmove")) {
+      var c = curClip(), g = DRAG.geom, cellClick = -1;
+      if (mode === "rectmove") cellClick = DRAG.cell;
+      else if (c && ev && ev.clientX != null) {
         var r = cvp.getBoundingClientRect();
         var wx = (ev.clientX - r.left - g.ox) / g.z, wy = (ev.clientY - r.top - g.oy) / g.z;
         var n = Math.min(c.cols * c.rows, 200);
         for (var i = 0; i < n; i++) {
           var rc = cellRect(c, i);
-          if (wx >= rc.x && wx < rc.x + rc.w && wy >= rc.y && wy < rc.y + rc.h) {
-            var k = c.sel.indexOf(i);
-            if (k === -1) c.sel.push(i); else c.sel.splice(k, 1);
-            renderSheet(); rebuildPlayer(); renderClips(); renderExport();
-            break;
-          }
+          if (wx >= rc.x && wx < rc.x + rc.w && wy >= rc.y && wy < rc.y + rc.h) { cellClick = i; break; }
         }
       }
+      if (c && cellClick !== -1) {
+        var k = c.sel.indexOf(cellClick);
+        if (k === -1) c.sel.push(cellClick); else c.sel.splice(k, 1);
+        renderSheet(); rebuildPlayer(); renderClips(); renderExport();
+      }
     }
+    if (mode === "rectmove" || mode === "rectsize") renderSheet();
     if (mode !== "pan" || DRAG.geom && DRAG.geom.sheet) renderStrip();
     saveP();
   }
@@ -1365,7 +1438,7 @@ $("btnNext").addEventListener("click", function () { playing = false; $("btnPlay
 
 /* ---- bascule Boucle / Planche + menu zoom ---- */
 var HINT_ANIM = '🖱️ glisse le <b>sprite</b> pour corriger son décalage · glisse la <b style="color:var(--fire)">croix</b> pour le pivot · fond = déplacer · molette = zoom · double-clic = recadrer';
-var HINT_SHEET = '🗺️ Mode planche : glisse pour te déplacer · molette = zoom · clic sur une case = inclure/retirer · double-clic = recadrer';
+var HINT_SHEET = '🗺️ glisse un CADRE pour le repositionner · poignées d\'angle = recadrer · fond = déplacer la vue · molette = zoom · clic = inclure/retirer · dbl-clic = vue ajustée';
 function setVm() {
   $("vmAnim").classList.toggle("on", VIEW.mode === "anim");
   $("vmSheet").classList.toggle("on", VIEW.mode === "sheet");
@@ -1397,6 +1470,7 @@ document.addEventListener("keydown", function (ev) {
   c.offs = c.offs || {};
   var o = (c.offs[cell] || [0, 0]).slice();
   c.offs[cell] = [o[0] + dx, o[1] + dy];
+  lastNudge = performance.now();          // fait apparaître les fantômes le temps du calage
   repackDirty = true; renderStrip(); saveP();
   ev.preventDefault();
 });
@@ -1441,6 +1515,7 @@ function buildClipsDef(withSrc) {
       d.grid = { cols: c.cols, rows: c.rows, ox: c.ox, oy: c.oy, gx: c.gx, gy: c.gy };
       d.frames = c.sel.slice();
       d.offs = c.offs || {};
+      d.rects = c.rects || {};
       d.key = !!c.key;
     }
     out[c.name] = d;

@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Confidentialité & mentions légales — AwemA Gaming</title>
+<meta name="robots" content="index,follow" />
+<link rel="icon" href="icon.svg" type="image/svg+xml" />
+<style>
+  :root { color-scheme: dark; --acc:#e8702a; --gold:#f0c64a; }
+  * { box-sizing: border-box; }
+  body { font-family: system-ui,-apple-system,sans-serif; margin:0; min-height:100vh; color:#e9edf2; line-height:1.6;
+    background: radial-gradient(1200px 600px at 50% -8%, #1c2b3a, #0a0d14 62%); }
+  main { max-width: 760px; margin:0 auto; padding: 1.2rem 1.1rem 4rem; }
+  a { color:#9fd0ff; }
+  .top { display:flex; align-items:center; gap:.6rem; margin-bottom:.6rem; }
+  .top a.back { font-size:.85rem; background:#ffffff14; border:1px solid #ffffff24; border-radius:.5rem; padding:.3rem .6rem; text-decoration:none; color:#fff; }
+  h1 { font-size:1.35rem; margin:.4rem 0 .2rem; }
+  h2 { font-size:1.05rem; margin:1.6rem 0 .3rem; color:var(--gold); border-bottom:1px solid #ffffff1a; padding-bottom:.2rem; }
+  .muted { opacity:.6; font-size:.85rem; }
+  ul { padding-left:1.2rem; } li { margin:.2rem 0; }
+  code { background:#ffffff12; padding:.05rem .3rem; border-radius:.3rem; }
+  .card { background:#ffffff08; border:1px solid #ffffff14; border-radius:.7rem; padding:.8rem 1rem; margin-top:.6rem; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top"><a class="back" href="index.html">← La borne</a></div>
+  <h1>Confidentialité & mentions légales</h1>
+  <p class="muted">AwemA Gaming (« AweGa ») — dernière mise à jour : juillet 2026.</p>
+
+  <h2>Mentions légales</h2>
+  <div class="card">
+    <ul>
+      <li><b>Éditeur :</b> AwemA Gaming (AweGa) — projet indépendant.</li>
+      <li><b>Contact :</b> <a href="mailto:codescooper@gmail.com">codescooper@gmail.com</a></li>
+      <li><b>Hébergement du site :</b> GitHub Pages (GitHub, Inc., 88 Colin P. Kelly Jr. St, San Francisco, CA 94107, USA).</li>
+      <li><b>Hébergement du classement / du multijoueur :</b> Railway (région Union européenne — Amsterdam).</li>
+      <li><b>Code source :</b> ouvert, sous licence AGPL-3.0 — <a href="https://github.com/codescooper/AwemA-Games">github.com/codescooper/AwemA-Games</a>.</li>
+    </ul>
+  </div>
+
+  <h2>Âge minimum</h2>
+  <p>AwemA Gaming est destiné aux personnes de <b>13 ans et plus</b>. Si tu as moins de 15 ans, demande l'accord d'un parent
+     ou d'un responsable légal avant de jouer, d'utiliser le chat ou de te connecter au multijoueur.</p>
+
+  <h2>Données que nous traitons</h2>
+  <p>Le projet est <b>« local d'abord »</b> : la plupart de tes données (progression, réglages, meilleurs scores) restent
+     <b>dans ton navigateur</b> (<code>localStorage</code>) et ne sont jamais envoyées.</p>
+  <p>Quand tu utilises les fonctions <b>en ligne</b> (classement mondial, Village, duels, doléances), notre serveur traite :</p>
+  <ul>
+    <li><b>Un pseudo</b> que tu choisis et un <b>identifiant technique</b> aléatoire (uid) généré par ton navigateur ;</li>
+    <li><b>Tes meilleurs scores</b> par jeu et l'Indice qui en découle ;</li>
+    <li>Les <b>messages du chat</b> et positions dans le Village (le temps de la session), les <b>votes</b> aux doléances ;</li>
+    <li>Ton <b>adresse IP</b>, traitée techniquement (anti-triche, anti-spam, sécurité), non affichée publiquement.</li>
+  </ul>
+  <p>Nous ne demandons ni nom réel, ni email, ni numéro. Nous ne revendons aucune donnée. Aucune publicité tierce.</p>
+
+  <h2>Mesure d'audience (analytics)</h2>
+  <p>Pour améliorer les jeux, nous pouvons mesurer l'audience de façon <b>agrégée</b> via <b>PostHog</b> (hébergé dans
+     l'Union européenne). Cette mesure est <b>désactivée par défaut</b> : elle ne démarre <b>que si tu l'acceptes</b> dans
+     le bandeau affiché à ta première visite. Tu peux changer d'avis à tout moment (voir ci-dessous). En cas de refus,
+     aucun identifiant de suivi n'est déposé.</p>
+
+  <h2>Durée de conservation</h2>
+  <ul>
+    <li>Classement : tes scores sont conservés tant que ton profil reste actif ; un profil <b>inactif plus de 90 jours</b> est supprimé automatiquement.</li>
+    <li>Parties multijoueur (Lignées) : supprimées après <b>7 jours</b> d'inactivité.</li>
+    <li>Chat / présence : en mémoire, le temps de la session.</li>
+  </ul>
+
+  <h2>Tes droits</h2>
+  <p>Tu peux demander l'accès, la rectification ou la suppression de tes données en ligne (pseudo, scores) en écrivant à
+     <a href="mailto:codescooper@gmail.com">codescooper@gmail.com</a> (indique ton pseudo). Tu peux aussi effacer les données
+     locales en vidant le stockage de ton navigateur pour ce site.</p>
+
+  <h2>Gérer mon choix de mesure d'audience</h2>
+  <p><button id="reconsent" style="font:inherit;background:var(--gold);color:#0c0805;border:0;border-radius:.5rem;padding:.4rem .8rem;cursor:pointer;font-weight:700">Revoir / modifier mon consentement</button>
+     <span id="cstate" class="muted"></span></p>
+
+  <p class="muted" style="margin-top:1.4rem">Ce texte est fourni de bonne foi pour un projet indépendant et non commercial ;
+     il ne constitue pas un conseil juridique. Pour toute question : <a href="mailto:codescooper@gmail.com">codescooper@gmail.com</a>.</p>
+</main>
+<script src="shared/analytics.js"></script>
+<script>
+  (function () {
+    var K = "awema_gate_v1";
+    function read() { try { return JSON.parse(localStorage.getItem(K) || "null"); } catch (e) { return null; } }
+    var st = document.getElementById("cstate"), g = read();
+    st.textContent = g ? (g.analytics === "yes" ? "— actuellement : ACCEPTÉE." : "— actuellement : refusée.") : "— pas encore choisi.";
+    document.getElementById("reconsent").addEventListener("click", function () {
+      try { localStorage.removeItem(K); } catch (e) {}
+      if (window.AWEMA_GATE && window.AWEMA_GATE.show) window.AWEMA_GATE.show();
+      st.textContent = "— choisis dans le bandeau ci-dessous.";
+    });
+  })();
+</script>
+</body>
+</html>

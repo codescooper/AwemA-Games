@@ -1,8 +1,19 @@
 # STATUS — AWEMA Light Games Prototype
-> Dernière MAJ : 2026-07-02
+> Dernière MAJ : 2026-07-05
 
 ## 🎯 Objectif de la phase actuelle
 Explorer et prototyper des mini-jeux 100 % locaux (HTML/Canvas, JS vanilla, zéro dépendance) en repoussant le graphisme et le réalisme au maximum des performances du navigateur. Horizon : installation en PWA, puis multijoueur. **Nouveau chantier : un plateformer africain à sprites dessinés + les OUTILS pour le bâtir (et bâtir les suivants).**
+
+## 🚦 MISE EN PRODUCTION — checklist go-live (audit multi-agents 05/07, 68 constats vérifiés 2×, 0 réfuté)
+> But utilisateur : **partager le lien publiquement** (live TikTok). Verdict : *tourne mais pas prêt à être promu largement.* Détail : `docs`/scratchpad `audit-confirmes.json`, journal Obsidian [[2026-07-05]].
+> **BLOQUANTS :**
+> - [x] **① Aperçu de lien** — ✅ FAIT : balises OG/Twitter/description dans `index.html` + `og-cover.png` 1200×630 brandé (AweGa). Vérifié navigateur.
+> - [x] **② DoS backend** — ✅ FAIT : rate-limit en mémoire (global 120/min/IP + `/api/score` 30/min → 429), `/api/score` REJETTE `uid` vide (plus d'anon), `prunePlayers` (>90j + LRU 50 000). Vérifié (429 déclenché, uid vide→400).
+> - [x] **③ Perte du classement** — ✅ FAIT : écriture atomique `tmp`→`rename` + `.bak` rotatif + reprise sur `.bak` si JSON corrompu ; `uncaughtException`/`unhandledRejection` (log sans exit) ; flush sur SIGTERM/SIGINT. Vérifié (reprise sur .bak malgré fichier tronqué).
+> - [x] **④ RGPD/légal** — ✅ FAIT : PostHog **OFF par défaut**, ne démarre qu'après consentement (bandeau âge 13+ / accepter-refuser dans `analytics.js`) ; page `engine/legal.html` (éditeur **AwemA Gaming (AweGa)**, contact **codescooper@gmail.com**, hébergeurs, données/droits) liée au footer. Vérifié 17/17 navigateur.
+> - [ ] **⑤ Sables injouable au tactile** (RTS en une, cible mobile) → RESTE : le sortir de la une ou ajouter des contrôles tactiles.
+> **IMPORTANTS (juste après) :** flux MAJ PWA fiable · icônes PNG manifest (100 % SVG) · healthcheck+monitoring Railway · cache du board · plafond WS/IP · robots/sitemap · onboarding · bouton Partager + inviter un ami au duel · outils dev exposés comme jeux · version EN.
+> **Reco « minimum publier » (~3 j) :** ① → ③ → ② → ④.
 
 ## ✅ Fait (cette semaine)
 - **🖼️ STUDIO SPRITES — CADRES LIBRES PAR IMAGE + FANTÔMES D'ALIGNEMENT (retour du live TikTok : planches IA aux poses irrégulières + reco @tikpimru).** La grille uniforme ne suffisait pas (les vraies planches du héros ont des poses mal espacées → cadres qui coupent les sprites). (1) **Chaque cadre devient LIBRE** : en mode 🗺️ Planche, glisser un cadre le REPOSITIONNE, ses **poignées d'angle** le RECADRENT (redimensionnent) ; cadre personnalisé affiché en pointillés ; bouton « ↺ Uniformes » pour repartir de la grille ; clic sans déplacement = inclure/retirer (préservé). Modèle : `c.rects={case:[x,y,w,h]}` persisté + exporté dans le manifeste ; un cadre ≠ taille de sortie est **centré** dans sa case d'export (`rectPad`), align/⚠/repack/bbox tous adaptés (le ⚠ signale AUSSI un cadre qui coupe son dessin ou mord le voisin). (2) **Fantômes** : pendant le repositionnement d'une image (glisser ou flèches), toutes les AUTRES images de la boucle s'affichent en opacité réduite (13 %) pour caler la pose sur le cycle — la technique des animateurs. `sw v43→v44`. **Vérifié Playwright réel** (planche irrégulière type IA) : déplacement de cadre au pixel (x=202), recadrage par poignée exact (296×256), clic-toggle intact (cadre non modifié), auto-align au pixel sur cadres libres (cx=128/bas=235), 7 840 px de fantômes visibles pendant le drag, 0 erreur JS, smoke OK, capture UI.

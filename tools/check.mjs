@@ -83,7 +83,7 @@ for (const file of htmlFiles(ENGINE)) {
 
 /* ---- 7. stubs de redirection (engine/*.html racine) ---- */
 for (const f of readdirSync(ENGINE)) {
-  if (!f.endsWith(".html") || f === "index.html") continue;
+  if (!f.endsWith(".html") || f === "index.html" || f === "legal.html") continue;   // legal.html = vraie page (pas un stub de redirection)
   const txt = readFileSync(join(ENGINE, f), "utf8");
   const t = txt.match(/url=games\/([\w.-]+)/) || txt.match(/location\.replace\("games\/([\w.-]+)"/);
   if (!t) fail(`stub engine/${f}: pas de redirection vers games/…`);

@@ -11,7 +11,7 @@
    valeur plausible. Limite connue : les scores solo restent declares par le
    client (pas de gameplay serveur-autoritaire hors duels/Lignees). */
 import http from "node:http";
-import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { readFileSync, writeFileSync, mkdirSync, renameSync, copyFileSync, existsSync } from "node:fs";
 import { dirname } from "node:path";
 import { WebSocketServer } from "ws";
 import LE from "./lignees-engine.cjs";   // moteur Lignées partagé (résolution autoritaire)
@@ -34,24 +34,60 @@ const computeIndice = games => { let t = 0; for (const k in GAME_TARGETS) { cons
 
 /** players[uid] = { uid, name, indice, games: {key:score}, t } */
 let players = Object.create(null);
+const MAX_PLAYERS = 50000;                     // borne dure (anti-bloat) + purge des inactifs
+function prunePlayers() {
+  const cut = Date.now() - 90 * 864e5;         // > 90 j d'inactivité → évincé
+  for (const uid in players) if (((players[uid] && players[uid].t) || 0) < cut) delete players[uid];
+  const keys = Object.keys(players);
+  if (keys.length > MAX_PLAYERS) {             // au-delà du plafond : on évince les plus anciens (LRU)
+    keys.sort((a, b) => ((players[a] && players[a].t) || 0) - ((players[b] && players[b].t) || 0));
+    for (let i = 0; i < keys.length - MAX_PLAYERS; i++) delete players[keys[i]];
+  }
+}
+
+/* ---------- persistance ROBUSTE : écriture atomique (tmp+rename) + backup rotatif (.bak) ----------
+   Un kill pendant l'écriture ne peut plus corrompre le fichier final : on écrit dans .tmp,
+   on copie la dernière version saine en .bak, puis on renomme (atomique sur le même volume).
+   Au boot, si le JSON principal est illisible, on retombe sur le .bak au lieu de repartir à zéro. */
+const noWrite = new Set();   // fichiers dont le chargement a ÉCHOUÉ alors qu'ils EXISTENT → on refuse d'écrire (ne jamais écraser des données présentes mais illisibles)
+function saveJsonAtomic(file, obj) {
+  if (!file) return;
+  if (noWrite.has(file)) { console.error("ÉCRITURE SUSPENDUE (chargement dégradé) : " + file + " — aucune donnée écrasée, intervention manuelle requise."); return; }
+  try {
+    mkdirSync(dirname(file), { recursive: true });
+    const tmp = file + ".tmp";
+    writeFileSync(tmp, JSON.stringify(obj), "utf8");
+    try { if (existsSync(file)) copyFileSync(file, file + ".bak"); } catch (e) {}
+    renameSync(tmp, file);
+  } catch (e) { console.error("save " + file + ":", e.message); }
+}
+function readJsonWithBak(file) {
+  for (const f of [file, file + ".bak"]) { try { return JSON.parse(readFileSync(f, "utf8")); } catch (e) {} }
+  return null;
+}
+/* limiteur par IP (fenêtre glissante en mémoire) — anti-abus des endpoints publics */
+const rlBuckets = new Map();
+function rateLimit(ip, bucket, max, winMs) {
+  const now = Date.now(), key = bucket + "|" + (ip || "?");
+  let a = rlBuckets.get(key); if (!a) { a = []; rlBuckets.set(key, a); }
+  while (a.length && a[0] <= now - winMs) a.shift();
+  if (a.length >= max) return false;
+  a.push(now); return true;
+}
+const ipOf = req => (req.headers["x-forwarded-for"] || "").split(",")[0].trim() || (req.socket && req.socket.remoteAddress) || "";
 
 /* ---------- persistance optionnelle (anti-rafale) ---------- */
 function load() {
   if (!DATA_FILE) return;
-  try {
-    const o = JSON.parse(readFileSync(DATA_FILE, "utf8"));
-    if (o && o.players && typeof o.players === "object") players = o.players;
-    console.log("loaded " + Object.keys(players).length + " players from " + DATA_FILE);
-  } catch (e) { /* premier boot — fichier absent */ }
+  const o = readJsonWithBak(DATA_FILE);
+  if (o && o.players && typeof o.players === "object") { players = o.players; console.log("loaded " + Object.keys(players).length + " players from " + DATA_FILE); }
+  else if (existsSync(DATA_FILE)) noWrite.add(DATA_FILE);   // fichier présent mais illisible (et .bak KO) → NE PAS écraser
 }
 let saveTimer = null;
 function saveSoon() {
   if (!DATA_FILE) return;
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    try { mkdirSync(dirname(DATA_FILE), { recursive: true }); writeFileSync(DATA_FILE, JSON.stringify({ players }), "utf8"); }
-    catch (e) { console.error("save failed:", e.message); }
-  }, 800);
+  saveTimer = setTimeout(() => saveJsonAtomic(DATA_FILE, { players }), 800);
 }
 load();
 
@@ -94,8 +130,8 @@ function readBody(req) {
 
 /* ---------- operations classement ---------- */
 function submit(p) {
-  let uid = clean(p && p.uid);
-  if (!uid) uid = "anon-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const uid = clean(p && p.uid);
+  if (!uid) return { ok: false, error: "uid requis" };            // plus de création de joueur anonyme (anti-bloat)
   const cur = players[uid] || { uid, name: "Anonyme", indice: 0, games: Object.create(null), t: 0 };
   cur.name = clean(p && p.name) || cur.name || "Anonyme";
   const g = (p && p.games) || {};
@@ -106,7 +142,9 @@ function submit(p) {
   }
   cur.indice = computeIndice(cur.games);                          // Indice RECALCULÉ serveur (p.indice ignoré)
   cur.t = Date.now();
-  players[uid] = cur; saveSoon();
+  players[uid] = cur;
+  if (Object.keys(players).length > MAX_PLAYERS) prunePlayers();
+  saveSoon();
   return { ok: true, uid, indice: cur.indice };
 }
 function board(game, limit) {
@@ -138,9 +176,9 @@ sanitizeAll();
 const LG_FILE = DATA_FILE ? (dirname(DATA_FILE) + "/lignees.json") : "";
 const LG_HOUSES = ["aissata", "tinduk", "zalimba", "djenne", "tombouctou", "gao"];
 let games = Object.create(null);
-function lgLoad(){ if(!LG_FILE) return; try{ const o=JSON.parse(readFileSync(LG_FILE,"utf8")); if(o&&o.games) games=o.games; console.log("loaded "+Object.keys(games).length+" parties Lignees"); }catch(e){} }
+function lgLoad(){ if(!LG_FILE) return; const o=readJsonWithBak(LG_FILE); if(o&&o.games){ games=o.games; console.log("loaded "+Object.keys(games).length+" parties Lignees"); } else if(existsSync(LG_FILE)) noWrite.add(LG_FILE); }
 let lgTimer=null;
-function lgSave(){ if(!LG_FILE) return; clearTimeout(lgTimer); lgTimer=setTimeout(()=>{ try{ const cut=Date.now()-7*864e5; for(const id in games) if((games[id].updatedAt||0)<cut) delete games[id]; mkdirSync(dirname(LG_FILE),{recursive:true}); writeFileSync(LG_FILE, JSON.stringify({games}), "utf8"); }catch(e){ console.error("lignees save:", e.message); } }, 800); }
+function lgSave(){ if(!LG_FILE) return; clearTimeout(lgTimer); lgTimer=setTimeout(()=>{ const cut=Date.now()-7*864e5; for(const id in games) if((games[id].updatedAt||0)<cut) delete games[id]; saveJsonAtomic(LG_FILE, {games}); }, 800); }
 lgLoad();
 function lgCode(){ const A="ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; let c; do{ c=""; for(let i=0;i<5;i++)c+=A[Math.floor(Math.random()*A.length)]; }while(games[c]); return c; }
 const lgHouseOfUid=(g,uid)=>{ for(const h in g.seats) if(g.seats[h]&&g.seats[h].uid===uid) return h; return null; };
@@ -158,9 +196,9 @@ function lgResolve(g){ const orders=[], eventChoices={};
    publique (action admin) pour éviter l'abus ; la n°1 est mise en avant côté client. */
 const DO_FILE = DATA_FILE ? (dirname(DATA_FILE) + "/doleances.json") : "";
 let doleances = Object.create(null), doSeq = 0;
-function doLoad(){ if(!DO_FILE) return; try{ const o=JSON.parse(readFileSync(DO_FILE,"utf8")); if(o&&o.doleances){ doleances=o.doleances; doSeq=o.seq||0; } console.log("loaded "+Object.keys(doleances).length+" doleances"); }catch(e){} }
+function doLoad(){ if(!DO_FILE) return; const o=readJsonWithBak(DO_FILE); if(o&&o.doleances){ doleances=o.doleances; doSeq=o.seq||0; console.log("loaded "+Object.keys(doleances).length+" doleances"); } else if(existsSync(DO_FILE)) noWrite.add(DO_FILE); }
 let doTimer=null;
-function doSave(){ if(!DO_FILE) return; clearTimeout(doTimer); doTimer=setTimeout(()=>{ try{ mkdirSync(dirname(DO_FILE),{recursive:true}); writeFileSync(DO_FILE, JSON.stringify({doleances,seq:doSeq}), "utf8"); }catch(e){ console.error("doleances save:", e.message); } }, 800); }
+function doSave(){ if(!DO_FILE) return; clearTimeout(doTimer); doTimer=setTimeout(()=>saveJsonAtomic(DO_FILE, {doleances,seq:doSeq}), 800); }
 const cleanTitle = s => maskProfanity(cleanChat(s)).slice(0, 60);
 function doSeedIfEmpty(){
   if(Object.keys(doleances).length) return;
@@ -186,6 +224,7 @@ const server = http.createServer(async (req, res) => {
   try {
     setCors(req, res);
     if (req.method === "OPTIONS") { res.writeHead(204); res.end(); return; }
+    if (!rateLimit(ipOf(req), "http", 300, 60000)) return sendJson(res, 429, { ok: false, error: "trop de requetes" });   // garde-fou global anti-flood (5 req/s/IP — large pour les IP partagées cybercafé/classe, stoppe un flood réel)
     const url = new URL(req.url, "http://x");
     let path = url.pathname;
     while (path.length > 1 && path.endsWith("/")) path = path.slice(0, -1);
@@ -203,8 +242,10 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === "POST" && path === "/api/score") {
+      if (!rateLimit(ipOf(req), "score", 30, 60000)) return sendJson(res, 429, { ok: false, error: "trop de requetes" });   // 30 soumissions/min/IP
       let data; try { data = JSON.parse((await readBody(req)) || "{}"); } catch (e) { return sendJson(res, 400, { ok: false, error: "bad json" }); }
-      return sendJson(res, 200, submit(data));
+      const r = submit(data);
+      return sendJson(res, r.ok ? 200 : 400, r);
     }
     if (path.startsWith("/api/lignees/")) {
       const body = (req.method === "POST") ? await readBody(req) : "";
@@ -634,5 +675,23 @@ const wsGameTick = setInterval(() => {
   if (best) { itCid = best; itUntil = Date.now() + IMMUNE_MS; wsBroadcast(itState(), null); }
 }, 150);
 wss.on("close", () => { clearInterval(wsHeartbeat); clearInterval(wsGameTick); });
+
+// nettoyage des compteurs de rate-limit (évite la croissance mémoire sur beaucoup d'IP) + purge inactifs
+const rlSweep = setInterval(() => {
+  const now = Date.now();
+  for (const [k, a] of rlBuckets) { while (a.length && a[0] <= now - 300000) a.shift(); if (!a.length) rlBuckets.delete(k); }
+  prunePlayers();
+}, 300000);
+
+/* résilience process : une exception non gérée (timer, WS…) ne doit PLUS tuer le serveur ;
+   à l'arrêt (redeploy Railway = SIGTERM), on force l'écriture des données debouncées avant de sortir. */
+function flushAll() {
+  if (DATA_FILE) saveJsonAtomic(DATA_FILE, { players });
+  if (LG_FILE) saveJsonAtomic(LG_FILE, { games });
+  if (DO_FILE) saveJsonAtomic(DO_FILE, { doleances, seq: doSeq });
+}
+process.on("uncaughtException", e => console.error("uncaughtException:", (e && e.stack) || e));
+process.on("unhandledRejection", e => console.error("unhandledRejection:", (e && e.stack) || e));
+for (const sig of ["SIGTERM", "SIGINT"]) process.on(sig, () => { console.log(sig + " — flush + exit"); try { flushAll(); } catch (e) {} process.exit(0); });
 
 server.listen(PORT, () => console.log("AwemA backend on :" + PORT + " — API classement + WS /ws (persist=" + (DATA_FILE || "memory") + ")"));

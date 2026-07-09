@@ -8,7 +8,7 @@ importScripts("./catalog.js");
 const G = (self.AWEMA && self.AWEMA.GAMES) || [];
 const CACHE = (self.AWEMA && self.AWEMA.CACHE) || "awema-v24";
 const CORE = [
-  "./", "index.html", "manifest.webmanifest", "icon.svg", "catalog.js",
+  "./", "index.html", "legal.html", "manifest.webmanifest", "icon.svg", "catalog.js",
   "shared/awema.js", "shared/analytics.js", "shared/pow.js", "shared/lignees-engine.js",
 ];
 const live = G.filter(g => g.status !== "archived");

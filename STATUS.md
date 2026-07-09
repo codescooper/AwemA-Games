@@ -6,6 +6,7 @@ Explorer et prototyper des mini-jeux 100 % locaux (HTML/Canvas, JS vanilla, zér
 
 ## 🚦 MISE EN PRODUCTION — checklist go-live (audit multi-agents 05/07, 68 constats vérifiés 2×, 0 réfuté)
 > But utilisateur : **partager le lien publiquement** (live TikTok). Verdict : *tourne mais pas prêt à être promu largement.* Détail : `docs`/scratchpad `audit-confirmes.json`, journal Obsidian [[2026-07-05]].
+> **✅ DÉPLOYÉ le 05/07 (commit `4710bd3`)** — front GitHub Pages (cache `awema-v45`, balises OG + `og-cover.png` + `legal.html` servis 200) + backend Railway `awema-games` (santé OK `persist:true`, `uid` vide→400, score valide→200, revue adversariale 24 agents = 0 bug). *(Blemish mineur : un joueur de test `verif-prod-agent` (Indice 167) a été injecté dans le classement live à la vérif — sans route de suppression, il partira par la purge 90 j ; sinon wipe `/data/board.json`.)*
 > **BLOQUANTS :**
 > - [x] **① Aperçu de lien** — ✅ FAIT : balises OG/Twitter/description dans `index.html` + `og-cover.png` 1200×630 brandé (AweGa). Vérifié navigateur.
 > - [x] **② DoS backend** — ✅ FAIT : rate-limit en mémoire (global 120/min/IP + `/api/score` 30/min → 429), `/api/score` REJETTE `uid` vide (plus d'anon), `prunePlayers` (>90j + LRU 50 000). Vérifié (429 déclenché, uid vide→400).

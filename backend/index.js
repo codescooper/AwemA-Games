@@ -325,12 +325,14 @@ const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });          
 const wssChess = new WebSocketServer({ noServer: true, maxPayload: 4096 });     // Échecs en duel (/ws/chess)
 const wssVoraces = new WebSocketServer({ noServer: true, maxPayload: 8192 });   // Voraces — duel live temps réel (/ws/voraces)
 const wssTamtam = new WebSocketServer({ noServer: true, maxPayload: 4096 });    // Tam-Tam — duel rythmique (/ws/tamtam)
+const wssLobby = new WebSocketServer({ noServer: true, maxPayload: 4096 });     // Salons multi-jeux (/ws/lobby)
 server.on("upgrade", (req, socket, head) => {
   let pathname = "/"; try { pathname = new URL(req.url, "http://x").pathname; } catch (e) { }
   if (pathname === "/ws") wss.handleUpgrade(req, socket, head, w => wss.emit("connection", w, req));
   else if (pathname === "/ws/chess") wssChess.handleUpgrade(req, socket, head, w => wssChess.emit("connection", w, req));
   else if (pathname === "/ws/voraces") wssVoraces.handleUpgrade(req, socket, head, w => wssVoraces.emit("connection", w, req));
   else if (pathname === "/ws/tamtam") wssTamtam.handleUpgrade(req, socket, head, w => wssTamtam.emit("connection", w, req));
+  else if (pathname === "/ws/lobby") wssLobby.handleUpgrade(req, socket, head, w => wssLobby.emit("connection", w, req));
   else socket.destroy();
 });
 let seq = 0;
@@ -642,6 +644,61 @@ wssTamtam.on("connection", (ws, req) => {
   ws.on("error", () => { try { ws.close(); } catch (e) { } });
 });
 
+/* ---------- SALONS MULTI-JEUX (/ws/lobby) ---------------------------------
+   Une course de score synchronisée pour tous les jeux : les participants
+   attendent le seuil choisi (2..8), puis reçoivent le même départ. Les jeux
+   qui possèdent déjà un duel autoritaire conservent aussi leur mode dédié. */
+let lobbySeq = 0;
+const lobbyPeers = new Map();                 // cid -> {ws,name,uid,room,missed}
+const lobbyRooms = new Map();                 // id -> {id,game,min,state,players,scores,timer}
+const lobbyGames = new Set(["voraces","harmattan","petitpoteau","tamtam","banco","sables","lignees","echecs","oware","awale"]);
+function lobbySend(p, obj) { if (p && p.ws.readyState === 1) try { p.ws.send(JSON.stringify(obj)); } catch (e) { } }
+function lobbyView(r) { return { t:"room", id:r.id, game:r.game, min:r.min, state:r.state, players:Array.from(r.players).map(cid => { const p=lobbyPeers.get(cid); return p ? {id:cid,n:p.name} : null; }).filter(Boolean), scores:Array.from(r.scores.values()) }; }
+function lobbyBroadcast(r, obj) { for (const cid of r.players) lobbySend(lobbyPeers.get(cid), obj); }
+function lobbyDrop(p) {
+  if (!p || !p.room) return;
+  const r = lobbyRooms.get(p.room); p.room = null;
+  if (!r) return;
+  r.players.delete(p.cid); r.scores.delete(p.cid);
+  if (!r.players.size) { if (r.timer) clearTimeout(r.timer); lobbyRooms.delete(r.id); }
+  else lobbyBroadcast(r, lobbyView(r));
+}
+function lobbyStartIfReady(r) {
+  if (r.state !== "waiting" || r.players.size < r.min) return;
+  r.state = "countdown";
+  const at = Date.now() + 3500;
+  lobbyBroadcast(r, { t:"countdown", at, now:Date.now(), room:r.id, players:r.players.size });
+  r.timer = setTimeout(() => { r.state="playing"; r.timer=null; lobbyBroadcast(r, {t:"start", at:Date.now(), room:r.id}); }, 3500);
+}
+wssLobby.on("connection", (ws, req) => {
+  const o=req.headers.origin;
+  if (o && !originAllowed(o)) { try { ws.close(1008,"origin"); } catch(e){} return; }
+  if (lobbyPeers.size >= 400) { try { ws.close(1013,"full"); } catch(e){} return; }
+  const cid="l"+(++lobbySeq).toString(36)+Math.random().toString(36).slice(2,5);
+  const p={cid,ws,name:"Joueur",uid:"",room:null,missed:0}; lobbyPeers.set(cid,p);
+  ws.on("pong",()=>{p.missed=0;});
+  ws.on("message",buf=>{
+    let m; try { m=JSON.parse(String(buf)); } catch(e){ return; }
+    if (!m || typeof m!=="object") return;
+    if (m.t==="join") {
+      lobbyDrop(p);
+      const game=clean(m.game).toLowerCase(); if (!lobbyGames.has(game)) return lobbySend(p,{t:"error",m:"jeu inconnu"});
+      p.name=maskProfanity(clean(m.n))||"Joueur"; p.uid=clean(m.uid).slice(0,40);
+      const min=Math.round(num(m.min,2,8));
+      let r=Array.from(lobbyRooms.values()).find(x=>x.game===game&&x.min===min&&x.state==="waiting"&&x.players.size<8);
+      if (!r) { const id="r"+(++lobbySeq).toString(36); r={id,game,min,state:"waiting",players:new Set(),scores:new Map(),timer:null}; lobbyRooms.set(id,r); }
+      p.room=r.id; r.players.add(cid); lobbySend(p,{t:"joined",you:cid}); lobbyBroadcast(r,lobbyView(r)); lobbyStartIfReady(r);
+    } else if (m.t==="score" && p.room) {
+      const r=lobbyRooms.get(p.room); if (!r || r.state!=="playing") return;
+      const score=Math.round(num(m.score,0,1e9)); r.scores.set(cid,{id:cid,n:p.name,score,done:!!m.done});
+      lobbyBroadcast(r,{t:"scores",scores:Array.from(r.scores.values())});
+      if (r.scores.size===r.players.size && Array.from(r.scores.values()).every(x=>x.done)) { r.state="finished"; lobbyBroadcast(r,{t:"finish",scores:Array.from(r.scores.values()).sort((a,b)=>b.score-a.score)}); }
+    } else if (m.t==="leave") lobbyDrop(p);
+  });
+  ws.on("close",()=>{ lobbyDrop(p); lobbyPeers.delete(cid); });
+  ws.on("error",()=>{ try { ws.close(); } catch(e){} });
+});
+
 // heartbeat : éliminer les connexions mortes + garder le canal vivant à travers les proxies
 const wsHeartbeat = setInterval(() => {
   for (const [cid, p] of peers) {
@@ -659,6 +716,10 @@ const wsHeartbeat = setInterval(() => {
   for (const [cid, p] of tamPeers) {
     if (p.missed >= 2) { tamForfeit(cid, "left"); clearWaiting(cid); try { p.ws.terminate(); } catch (e) { } tamPeers.delete(cid); continue; }
     p.missed++; try { p.ws.ping(); } catch (e) { }
+  }
+  for (const [cid,p] of lobbyPeers) {
+    if (p.missed>=2) { lobbyDrop(p); try {p.ws.terminate();} catch(e){} lobbyPeers.delete(cid); continue; }
+    p.missed++; try {p.ws.ping();} catch(e){}
   }
 }, 25000);
 // boucle de jeu : la poisse passe AU CONTACT (le serveur arbitre) une fois l'immunité écoulée

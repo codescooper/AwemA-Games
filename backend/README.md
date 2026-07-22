@@ -24,13 +24,6 @@ Présence + chat du Village. Protocole compact (clés courtes → egress minimal
 État volatile (aucune persistance). Anti-spam (1 msg/600 ms), heartbeat 30 s, contrôle
 d'origine, plafond 200 connexions. `monde.html` retombe sur les bots si le serveur est injoignable.
 
-### Salons multi-jeux (`/ws/lobby`)
-
-Tous les jeux compétitifs peuvent ouvrir un salon de 2 à 8 participants. Le client envoie
-`{t:"join",game,min,n,uid}` ; le serveur diffuse la liste du salon, attend le seuil `min`,
-puis envoie un compte à rebours commun et `start`. Pendant la partie, `{t:"score",score,done}`
-alimente le classement en direct. Les duels spécialisés restent disponibles en parallèle.
-
 ## Variables d'environnement
 | Var | Défaut | Rôle |
 |---|---|---|

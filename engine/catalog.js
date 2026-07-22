@@ -15,7 +15,7 @@
 (function (g) {
   g.AWEMA = g.AWEMA || {};
 
-  g.AWEMA.CACHE = "awema-v46";   // ← nom du cache SW : bump à CHAQUE changement de shell
+  g.AWEMA.CACHE = "awema-v45";   // ← nom du cache SW : bump à CHAQUE changement de shell
 
   g.AWEMA.CATEGORIES = [
     { id: "arcade",    label: "Arcade & action",  emoji: "🕹️" },
@@ -38,14 +38,14 @@
       atelier: { keyMethod: "Boucle à dt borné + stat dérivée d'une masse (plancher)", lessons: ["d2", "j2"] },
       demo: true, status: "live" },
     { id: "harmattan", name: "Harmattan", emoji: "🌪️", file: "games/harmattan.html",
-      category: "arcade", theme: "harmattan", multiplayer: "lobby", ws: "lobby",
+      category: "arcade", theme: "harmattan", multiplayer: "none", ws: null,
       tagline: "Survie en horde : tes talismans frappent seuls. Tiens le plus longtemps possible.",
       score: { key: "harmattan_best", target: 180, unit: "s", fmt: "sec" },
       atelier: null, demo: true, status: "live" },
 
     /* ---- Sport ---- */
     { id: "petitpoteau", name: "Petit Poteau", emoji: "⚽", file: "games/petitpoteau.html",
-      category: "sport", theme: "foot", multiplayer: "lobby", ws: "lobby",
+      category: "sport", theme: "foot", multiplayer: "none", ws: null,
       tagline: "Le maracana ivoirien : foot de quartier sur petits poteaux. Championnat Tchoin-Tchoin + clubs à personnaliser.",
       score: null, atelier: null, demo: true, status: "live" },
 
@@ -58,20 +58,20 @@
 
     /* ---- Puzzle ---- */
     { id: "banco", name: "Banco — Démolition", emoji: "🧱", file: "games/banco.html",
-      category: "puzzle", theme: "banco", multiplayer: "lobby", ws: "lobby",
+      category: "puzzle", theme: "banco", multiplayer: "none", ws: null,
       tagline: "Démolition à vraie physique : vise les appuis, fais tout s'effondrer. 7 chantiers.",
       score: { key: "banco_save", target: 21, unit: "★", fmt: "stars", read: "banco" },
       atelier: null, status: "live" },
 
     /* ---- Stratégie ---- */
     { id: "sables", name: "L'Âge des Sables", emoji: "🏜️", file: "games/sables.html",
-      category: "strategie", theme: "sables", multiplayer: "lobby", ws: "lobby",
+      category: "strategie", theme: "sables", multiplayer: "none", ws: null,
       tagline: "RTS façon Age of Empires au Sahel : Ghana → Mali → Songhaï. IA adverse.",
       score: { key: "sables_best", target: 2500, unit: "score", fmt: "fr" },
       atelier: { keyMethod: "Machine à états (u.state + switch)", lessons: ["j3"] },
       demo: true, status: "live" },
     { id: "lignees", name: "Lignées — Le Conseil", emoji: "👑", file: "games/conseil.html",
-      category: "strategie", theme: "lignees", multiplayer: "lobby", ws: "lobby",
+      category: "strategie", theme: "lignees", multiplayer: "none", ws: null,
       tagline: "Dynastie marchande au Carrefour des Sables. Async : dormir ne fait jamais perdre.",
       score: { key: "lignees_best", target: 200, unit: "prestige", fmt: "crown" },
       atelier: { keyMethod: "Fonction pure (clone) + hasard déterministe (seed)", lessons: ["j1", "j1b"] },
@@ -90,7 +90,7 @@
       score: { key: "awale_wins", target: 8, unit: "victoires", fmt: "trophy" },
       atelier: null, status: "live" },
     { id: "awale", name: "Awalé Royal", emoji: "🐚", file: "games/awale-royal.html",
-      category: "plateau", theme: "awale", multiplayer: "lobby", ws: "lobby",
+      category: "plateau", theme: "awale", multiplayer: "none", ws: null,
       tagline: "Roguelike de combos façon Balatro avec les 48 graines de l'awalé.",
       score: { key: "awale_royal_best", target: 12, unit: "enchère", fmt: "slash12" },
       atelier: null, status: "live" },

@@ -78,17 +78,6 @@
   // Point d'entrée pour la page légale (« revoir mon choix »)
   window.AWEMA_GATE = { show: showBanner, start: startPostHog };
 
-  // Les pages de jeu partagent le même bouton de salon. Le module n'ouvre
-  // aucune connexion avant un clic et s'auto-désactive sur les hubs/outils.
-  try {
-    if (/\/games\/.+\.html$/.test(location.pathname) && !new URLSearchParams(location.search).has("demo")) {
-      var multi = document.createElement("script");
-      multi.src = "../shared/multiplayer.js";
-      multi.defer = true;
-      document.head.appendChild(multi);
-    }
-  } catch (e) {}
-
   // ---- Décision au chargement ----
   if (!eligible) return;
   var g = gateRead();

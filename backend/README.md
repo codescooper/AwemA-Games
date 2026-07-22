@@ -24,6 +24,24 @@ Présence + chat du Village. Protocole compact (clés courtes → egress minimal
 État volatile (aucune persistance). Anti-spam (1 msg/600 ms), heartbeat 30 s, contrôle
 d'origine, plafond 200 connexions. `monde.html` retombe sur les bots si le serveur est injoignable.
 
+## Multiplayer V2 (`/ws/lobby`)
+
+Le gestionnaire `multiplayer/room-manager.js` est la source de vérité pour les salons, l'hôte,
+les statuts prêts, la graine, le compte à rebours et le classement. Les messages sont validés par
+`multiplayer/protocol.js` et les limites par jeu vivent dans `multiplayer/game-config.js`.
+
+Client → serveur : `create`, `matchmake`, `join`, `ready`, `start_request`, `leave`, `game_event`,
+`score`, `state_hash`, `snapshot`. Serveur → client : `joined`, `room`, `player_joined`,
+`player_left`, `host_changed`, `countdown`, `countdown_cancelled`, `start`, `game_event`, `scores`,
+`finish`, `error`.
+
+Garanties : salons privés par code, maximum strict, hôte migrant, reconnexion 20 s, compte à rebours
+annulé si un joueur manque, nettoyage des salons, heartbeat, limite de 25 messages/s et payload borné.
+Les scores sont ignorés avant `playing`, bornés par jeu et une seconde fin contradictoire est refusée.
+
+Les transports spécialisés `/ws/voraces`, `/ws/tamtam` et `/ws/chess` restent en place. Le lobby ne
+les remplace pas tant que leur intégration V2 n'est pas testée.
+
 ## Variables d'environnement
 | Var | Défaut | Rôle |
 |---|---|---|

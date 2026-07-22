@@ -29,6 +29,26 @@ classements et l'atelier : ajouter un jeu = ajouter une entrée.
 L'**Indice AwemA** synthétise ta maîtrise sur tous les jeux en un **rang** (Voyageur → Légende des griots),
 avec un **classement mondial** réel (serveur) et un repli local hors-ligne.
 
+## AwemA Multiplayer V2
+
+Le multijoueur V2 est opt-in : aucun WebSocket ne s'ouvre avant un clic du joueur et chaque jeu
+déclare un adaptateur explicite. Un salon peut être public ou privé, accueillir un minimum et un
+maximum de joueurs, attendre leur statut « prêt », démarrer automatiquement ou sur ordre de l'hôte,
+et être partagé par code ou lien d'invitation.
+
+Modes V2 actuellement intégrés :
+
+| Jeu | Mode | État réellement partagé |
+|---|---|---|
+| Banco | course de score | même chantier de session, départ commun, progression et résultat |
+| Harmattan | survie synchronisée | même graine et mêmes vagues, durée de session |
+| Tam-Tam | groupe synchronisé | même graine, partition et départ, score de session |
+| Awalé Royal | course de score | même graine et mêmes tirages, progression de session |
+
+Les duels historiques Voraces, Échecs, Oware et Tam-Tam restent disponibles sans modification.
+Sables, Petit Poteau et Lignées ne sont pas présentés comme V2 tant que leur véritable état partagé
+n'est pas intégré. En `file://` ou sans backend, le salon affiche un message et le solo reste intact.
+
 ## Architecture
 
 ```
@@ -39,7 +59,7 @@ engine/                front (GitHub Pages sert depuis la racine → /engine/…
   manifest.webmanifest  icon.svg  .nojekyll(racine)
   shared/              services partagés (classic <script>, file://-safe, gracieux)
     awema.js           identité, client classement (Cloud→Net→Sim) + Indice, duel transport, nav
-    analytics.js  pow.js  lignees-engine.js
+    analytics.js  multiplayer.js  pow.js  lignees-engine.js
   games/               un fichier HTML autonome par jeu (les "cartouches")
   games/_archive/      prototypes retirés (non servis depuis le cabinet)
   <jeu>.html           stubs de redirection (anciennes URLs → games/<jeu>.html)

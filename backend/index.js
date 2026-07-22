@@ -16,6 +16,8 @@ import { dirname } from "node:path";
 import { WebSocketServer } from "ws";
 import LE from "./lignees-engine.cjs";   // moteur Lignées partagé (résolution autoritaire)
 import { issueChallenge, verifyPoW, allowIssue } from "./pow.js";   // anti-bot proof-of-work (gated/no-op)
+import { RoomManager } from "./multiplayer/room-manager.js";
+import { validateLobbyMessage } from "./multiplayer/protocol.js";
 
 const PORT = Number(process.env.PORT) || 8090;
 const DATA_FILE = process.env.DATA_FILE || "";
@@ -325,12 +327,14 @@ const wss = new WebSocketServer({ noServer: true, maxPayload: 4096 });          
 const wssChess = new WebSocketServer({ noServer: true, maxPayload: 4096 });     // Échecs en duel (/ws/chess)
 const wssVoraces = new WebSocketServer({ noServer: true, maxPayload: 8192 });   // Voraces — duel live temps réel (/ws/voraces)
 const wssTamtam = new WebSocketServer({ noServer: true, maxPayload: 4096 });    // Tam-Tam — duel rythmique (/ws/tamtam)
+const wssLobby = new WebSocketServer({ noServer: true, maxPayload: 16384 });    // Salons Multiplayer V2 (/ws/lobby)
 server.on("upgrade", (req, socket, head) => {
   let pathname = "/"; try { pathname = new URL(req.url, "http://x").pathname; } catch (e) { }
   if (pathname === "/ws") wss.handleUpgrade(req, socket, head, w => wss.emit("connection", w, req));
   else if (pathname === "/ws/chess") wssChess.handleUpgrade(req, socket, head, w => wssChess.emit("connection", w, req));
   else if (pathname === "/ws/voraces") wssVoraces.handleUpgrade(req, socket, head, w => wssVoraces.emit("connection", w, req));
   else if (pathname === "/ws/tamtam") wssTamtam.handleUpgrade(req, socket, head, w => wssTamtam.emit("connection", w, req));
+  else if (pathname === "/ws/lobby") wssLobby.handleUpgrade(req, socket, head, w => wssLobby.emit("connection", w, req));
   else socket.destroy();
 });
 let seq = 0;
@@ -642,6 +646,35 @@ wssTamtam.on("connection", (ws, req) => {
   ws.on("error", () => { try { ws.close(); } catch (e) { } });
 });
 
+/* ---------- MULTIPLAYER V2 : salons, invitations, prêt et départ ---------- */
+let lobbySeq = 0;
+const lobbyPeers = new Map();
+const lobbyManager = new RoomManager({ emit(cid, obj) { const p=lobbyPeers.get(cid); if(p&&p.ws.readyState===1)try{p.ws.send(JSON.stringify(obj));}catch(e){} } });
+wssLobby.on("connection", (ws, req) => {
+  const o=req.headers.origin;
+  if(o&&!originAllowed(o)){try{ws.close(1008,"origin");}catch(e){}return;}
+  if(lobbyPeers.size>=400){try{ws.close(1013,"full");}catch(e){}return;}
+  const cid="l"+(++lobbySeq).toString(36)+Math.random().toString(36).slice(2,5);
+  const peer={ws,cid,missed:0,msgTimes:[]}; lobbyPeers.set(cid,peer);
+  ws.on("pong",()=>{peer.missed=0;});
+  ws.on("message",buf=>{
+    const now=Date.now();peer.msgTimes=peer.msgTimes.filter(t=>now-t<1000);if(peer.msgTimes.length>=25){try{ws.close(1008,"rate");}catch(e){}return;}peer.msgTimes.push(now);
+    let raw;try{raw=JSON.parse(String(buf));}catch(e){return;}
+    const m=validateLobbyMessage(raw);if(!m){lobbyManager.error(cid,"INVALID_MESSAGE","Message invalide");return;}
+    if(m.t==="create")lobbyManager.create(cid,m);
+    else if(m.t==="matchmake")lobbyManager.matchmake(cid,m);
+    else if(m.t==="join")lobbyManager.join(cid,m);
+    else if(m.t==="ready")lobbyManager.ready(cid,m.value);
+    else if(m.t==="start_request")lobbyManager.startRequest(cid);
+    else if(m.t==="leave")lobbyManager.leaveCid(cid);
+    else if(m.t==="score")lobbyManager.score(cid,m);
+    else if(m.t==="game_event")lobbyManager.gameEvent(cid,m);
+    else if(m.t==="state_hash"||m.t==="snapshot")lobbyManager.gameEvent(cid,{seq:0,tick:m.tick,event:{kind:m.t,hash:m.hash,state:m.state}});
+  });
+  ws.on("close",()=>{lobbyManager.disconnect(cid,false);lobbyPeers.delete(cid);});
+  ws.on("error",()=>{try{ws.close();}catch(e){}});
+});
+
 // heartbeat : éliminer les connexions mortes + garder le canal vivant à travers les proxies
 const wsHeartbeat = setInterval(() => {
   for (const [cid, p] of peers) {
@@ -660,6 +693,7 @@ const wsHeartbeat = setInterval(() => {
     if (p.missed >= 2) { tamForfeit(cid, "left"); clearWaiting(cid); try { p.ws.terminate(); } catch (e) { } tamPeers.delete(cid); continue; }
     p.missed++; try { p.ws.ping(); } catch (e) { }
   }
+  for(const [cid,p] of lobbyPeers){if(p.missed>=2){lobbyManager.disconnect(cid,false);try{p.ws.terminate();}catch(e){}lobbyPeers.delete(cid);continue;}p.missed++;try{p.ws.ping();}catch(e){}}
 }, 25000);
 // boucle de jeu : la poisse passe AU CONTACT (le serveur arbitre) une fois l'immunité écoulée
 const wsGameTick = setInterval(() => {

@@ -8,6 +8,9 @@
     "serve": "node tools/serve.mjs",
     "check": "node tools/check.mjs",
     "smoke": "playwright test",
+    "test:rooms": "node --test tests/room-manager.test.mjs",
+    "test:lobby": "node tests/lobby.integration.mjs",
+    "test:multiplayer": "playwright test tests/multiplayer.spec.mjs --workers=1",
     "play": "tsx engine/games/_archive/prototype.ts"
   },
   "devDependencies": {

@@ -1,6 +1,18 @@
 # STATUS — AWEMA Light Games Prototype
 > Dernière MAJ : 2026-07-05
 
+## Multiplayer V2 — 2026-07-22
+
+- Le merge V1 cassant a été annulé sur `main` par `a03757f` ; la production stable est restaurée.
+- V2 vit sur `codex/multiplayer-v2`, sans injection via l'analytics et sans connexion avant un clic.
+- Gestionnaire de salons : privé/public, code, min/max, prêt, hôte, lancement manuel/auto, annulation,
+  migration d'hôte, reconnexion 20 s, limites, nettoyage et classement serveur.
+- Réellement intégré : Banco (chantier partagé par seed), Harmattan (survie seedée), Tam-Tam groupe
+  (partition seedée) et Awalé Royal (tirages seedés). Scores = session active, jamais le record local.
+- Duels historiques conservés : Voraces, Tam-Tam, Échecs et Oware. Aucun faux label V2 sur Sables,
+  Petit Poteau ou Lignées tant que leur état partagé n'est pas réellement implémenté.
+- Tests : gestionnaire 20/20, WebSocket 2 clients, Chromium ciblé 5/5, multi-contexte Banco 2/2.
+
 ## 🎯 Objectif de la phase actuelle
 Explorer et prototyper des mini-jeux 100 % locaux (HTML/Canvas, JS vanilla, zéro dépendance) en repoussant le graphisme et le réalisme au maximum des performances du navigateur. Horizon : installation en PWA, puis multijoueur. **Nouveau chantier : un plateformer africain à sprites dessinés + les OUTILS pour le bâtir (et bâtir les suivants).**
 
@@ -66,8 +78,7 @@ Explorer et prototyper des mini-jeux 100 % locaux (HTML/Canvas, JS vanilla, zér
 - [ ] **Multijoueur — TRÈS AVANCÉ.** Infra = **Railway (EU-West)**. ✅ Classement mondial · ✅ Village (présence **fluide** + **pseudo unique** + chat **modéré** + poisse arbitrée + Miroir sync) · ✅ **Échecs en duel** · ✅ **Awalé en duel** · ✅ **Lignées v2** (refonte + async MP, le flagship) · ✅ **Modération du chat** · ✅ **Doléances partagées** · ✅ **Anti-triche classement** · ✅ **Analytics PostHog** · ✅ **Awalé dans l'Indice** · ✅ **Moteur Lignées dédoublonné** · ✅ **Voraces en duel live temps réel** · ✅ **Tam-Tam en duel rythmique**. Reste : **playtester les duels à 2 humains** (Voraces, Tam-Tam, Lignées MP — non vérifiés en navigateur réel) + **exploiter PostHog** + d'autres jeux en MP.
 
 ## ⏭️ Prochaine étape (la SEULE chose à faire ensuite)
-**Produire les planches d'animation du héros avec le Studio Sprites, puis bâtir le plateformer africain.** (1) Ouvrir 🎞️ Studio Sprites (borne → Outils) : pour CHAQUE mouvement, joindre à l'IA d'images **2 images — la T-pose + le GABARIT téléchargé sous le prompt** (en img2img si possible) et coller le prompt (un mouvement à la fois). (2) Déposer les planches reçues à l'étape ② : grille et détourage du fond blanc sont automatiques ; vérifier la boucle, ajuster fps/pivot, puis exporter `heros.sprites.js`. (3) Alors seulement, construire `engine/games/<plateformer>.html` autour de ces sprites (nouveau jeu = +1 entrée catalogue + étude de cas Atelier bi-piste + bump SW).
-→ *Justif : le chantier plateformer commence par l'outillage (décision de cette session) ; l'outil est livré et vérifié, le maillon suivant est le CONTENU (les planches), qui conditionne le gameplay. Le playtest 2 humains + l'exploitation PostHog (dashboard funnel/rétention, cf. `docs/analytics-funnel.md`) restent en file dans « En cours ».*
+**Intégrer les duels directs existants au salon V2 par code d'invitation, en commençant par Échecs/Oware, sans modifier leurs règles solo.**
 
 ## 🧱 Décisions verrouillées
 - **100 % local / offline-first** : chaque jeu = 1 fichier HTML autonome, JS vanilla, **zéro dépendance runtime**, lançable au double-clic.

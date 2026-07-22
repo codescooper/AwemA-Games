@@ -25,6 +25,20 @@ for (const g of GAMES) {
   if (!g.id || !g.file || !g.name) { fail(`catalogue: entrée incomplète ${JSON.stringify(g.id)}`); continue; }
   if (!existsSync(join(ENGINE, g.file))) fail(`catalogue: fichier manquant pour ${g.id} → engine/${g.file}`);
 }
+/* ---- 1b. métadonnées Multiplayer V2 + adaptateur explicite ---- */
+const mpBackend = readFileSync(join(ROOT, "backend", "multiplayer", "game-config.js"), "utf8");
+const transports = new Set(["lobby", "voraces", "tamtam", "chess", "lignees"]);
+for (const g of GAMES) {
+  const mp = g.multiplayer;
+  if (!mp || typeof mp !== "object" || !mp.enabled) continue; // anciens duels/presence restent compatibles
+  if (!Array.isArray(mp.modes) || !mp.modes.length || !mp.modes.includes(mp.defaultMode)) fail(`multiplayer ${g.id}: modes/defaultMode invalides`);
+  if (!Number.isInteger(mp.minPlayers) || !Number.isInteger(mp.maxPlayers) || mp.minPlayers < 2 || mp.maxPlayers > 8 || mp.minPlayers > mp.maxPlayers) fail(`multiplayer ${g.id}: limites joueurs invalides`);
+  if (!transports.has(mp.transport)) fail(`multiplayer ${g.id}: transport inconnu ${mp.transport}`);
+  if (!new RegExp("\\b" + g.id + "\\s*:").test(mpBackend)) fail(`multiplayer ${g.id}: absent de game-config backend`);
+  const html = readFileSync(join(ENGINE, g.file), "utf8");
+  if (!new RegExp("AWEMA_MULTIPLAYER_ADAPTER\\s*=\\s*\\{[\\s\\S]*?gameId\\s*:\\s*['\\\"]" + g.id + "['\\\"]").test(html)) fail(`multiplayer ${g.id}: adaptateur explicite absent`);
+  if (!/shared\/multiplayer\.js/.test(html)) fail(`multiplayer ${g.id}: client partagé non chargé explicitement`);
+}
 /* jeux orphelins dans games/ non catalogués (hors _archive) */
 const catFiles = new Set(GAMES.map(g => g.file.split("/").pop()));
 for (const f of readdirSync(join(ENGINE, "games"))) {

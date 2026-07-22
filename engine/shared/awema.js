@@ -10,7 +10,7 @@
 
   /* ---------- config / version ---------- */
   A.VERSION = "0.1.0";                 // = package.json "version" = suffixe cache SW (asserté par tools/check.mjs)
-  A.BACKEND_URL = "https://awema-games-production.up.railway.app";
+  A.BACKEND_URL = A.BACKEND_URL || "https://awema-games-production.up.railway.app";
 
   /* ---------- utilitaires ---------- */
   function lsGet(k){ try { return localStorage.getItem(k); } catch (e) { return null; } }

@@ -7,7 +7,7 @@
    ─ Règle de croissance : un nouveau jeu = +1 entrée ici (+ cas Atelier + bump CACHE). ─
    ── Champs d'une entrée ──
      id, name, emoji, file (relatif à engine/), category, tagline,
-     multiplayer: "none"|"duel"|"presence",  ws: "<canal>"|null,
+     multiplayer: ancien jeton OU {enabled,modes,defaultMode,minPlayers,maxPlayers,transport,sharedState},
      score: { key, target, unit, fmt, read? } | null   (fmt: fr|sec|slash12|stars|trophy|crown|xp ; read: "banco"|"atelier"|absent=clé)
      atelier: { keyMethod, lessons:[] } | null,  theme, badge?, status: "live"|"hub"|"tool"|"archived"
    ⚠️ score.target DOIT rester égal à backend GAME_TARGETS[id] (parité Indice — asserté par tools/check.mjs).
@@ -15,7 +15,7 @@
 (function (g) {
   g.AWEMA = g.AWEMA || {};
 
-  g.AWEMA.CACHE = "awema-v45";   // ← nom du cache SW : bump à CHAQUE changement de shell
+  g.AWEMA.CACHE = "awema-v46";   // ← nom du cache SW : bump à CHAQUE changement de shell
 
   g.AWEMA.CATEGORIES = [
     { id: "arcade",    label: "Arcade & action",  emoji: "🕹️" },
@@ -38,7 +38,7 @@
       atelier: { keyMethod: "Boucle à dt borné + stat dérivée d'une masse (plancher)", lessons: ["d2", "j2"] },
       demo: true, status: "live" },
     { id: "harmattan", name: "Harmattan", emoji: "🌪️", file: "games/harmattan.html",
-      category: "arcade", theme: "harmattan", multiplayer: "none", ws: null,
+      category: "arcade", theme: "harmattan", multiplayer: { enabled:true, modes:["survival-race"], defaultMode:"survival-race", minPlayers:2, maxPlayers:8, transport:"lobby", sharedState:false }, ws: "lobby",
       tagline: "Survie en horde : tes talismans frappent seuls. Tiens le plus longtemps possible.",
       score: { key: "harmattan_best", target: 180, unit: "s", fmt: "sec" },
       atelier: null, demo: true, status: "live" },
@@ -51,14 +51,14 @@
 
     /* ---- Rythme ---- */
     { id: "tamtam", name: "Tam-Tam", emoji: "🥁", file: "games/tamtam.html",
-      category: "rythme", theme: "tamtam", multiplayer: "duel", ws: "tamtam",
+      category: "rythme", theme: "tamtam", multiplayer: { enabled:true, modes:["duel","score-race"], defaultMode:"score-race", minPlayers:2, maxPlayers:8, transport:"tamtam", sharedState:false }, ws: "tamtam",
       tagline: "Combat rythmique au djembé, musique 100 % générée. Solo ou duel sur la même danse.",
       score: { key: "tamtam_best", target: 30000, unit: "pts", fmt: "fr" },
       atelier: null, status: "live" },
 
     /* ---- Puzzle ---- */
     { id: "banco", name: "Banco — Démolition", emoji: "🧱", file: "games/banco.html",
-      category: "puzzle", theme: "banco", multiplayer: "none", ws: null,
+      category: "puzzle", theme: "banco", multiplayer: { enabled:true, modes:["score-race"], defaultMode:"score-race", minPlayers:2, maxPlayers:8, transport:"lobby", sharedState:false }, ws: "lobby",
       tagline: "Démolition à vraie physique : vise les appuis, fais tout s'effondrer. 7 chantiers.",
       score: { key: "banco_save", target: 21, unit: "★", fmt: "stars", read: "banco" },
       atelier: null, status: "live" },
@@ -90,7 +90,7 @@
       score: { key: "awale_wins", target: 8, unit: "victoires", fmt: "trophy" },
       atelier: null, status: "live" },
     { id: "awale", name: "Awalé Royal", emoji: "🐚", file: "games/awale-royal.html",
-      category: "plateau", theme: "awale", multiplayer: "none", ws: null,
+      category: "plateau", theme: "awale", multiplayer: { enabled:true, modes:["score-race"], defaultMode:"score-race", minPlayers:2, maxPlayers:8, transport:"lobby", sharedState:false }, ws: "lobby",
       tagline: "Roguelike de combos façon Balatro avec les 48 graines de l'awalé.",
       score: { key: "awale_royal_best", target: 12, unit: "enchère", fmt: "slash12" },
       atelier: null, status: "live" },

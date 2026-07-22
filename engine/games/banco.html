@@ -294,11 +294,13 @@ function win(){
   document.getElementById("nextBtn").textContent = lvl<LEVELS.length-1 ? "Niveau suivant ▶" : "Fin du chantier ! ↩ Menu";
   document.getElementById("win").classList.remove("hide");
   SND.thud(0.45);
+  if(window.AWEMA&&AWEMA.multiplayer&&AWEMA.multiplayer.state().room) AWEMA.multiplayer.finish({score:Math.round(maxDestr*1000+stonesLeft*100),result:"win"});
 }
 function lose(){
   state="lose";
   document.getElementById("loseTxt").innerHTML=`Effondrement <b>${Math.round(maxDestr*100)}%</b> — il fallait <b>${Math.round(LEVELS[lvl].target*100)}%</b>. Vise les <b>appuis</b> et regarde les poutres rougir !`;
   document.getElementById("lose").classList.remove("hide");
+  if(window.AWEMA&&AWEMA.multiplayer&&AWEMA.multiplayer.state().room) AWEMA.multiplayer.finish({score:Math.round(maxDestr*1000),result:"lose"});
 }
 function syncHUD(){
   document.getElementById("lvlName").textContent=`Niveau ${lvl+1}/${LEVELS.length} — ${LEVELS[lvl].name}`;
@@ -402,5 +404,19 @@ function frame(t){ requestAnimationFrame(frame);
 resize(); loadSave(); syncMenu();
 requestAnimationFrame(frame);
 </script>
+<script src="../shared/awema.js"></script>
+<script>
+window.AWEMA_MULTIPLAYER_ADAPTER={
+  gameId:"banco",modes:["score-race"],minPlayers:2,maxPlayers:8,
+  getCurrentScore:function(){return Math.round(maxDestr*1000+stonesLeft*100);},
+  getProgress:function(){return Math.min(1,maxDestr/(LEVELS[lvl].target||1));},
+  start:function(context){startLevel((context.seed>>>0)%LEVELS.length);},
+  stop:function(reason){if(reason==="network"&&state==="play")return;},
+  onRemoteEvent:function(){},onPlayerJoined:function(){},onPlayerLeft:function(){},
+  isFinished:function(){return state==="win"||state==="lose";},
+  getResult:function(){return{score:this.getCurrentScore(),result:state};}
+};
+</script>
+<script src="../shared/multiplayer.js"></script>
 </body>
 </html>

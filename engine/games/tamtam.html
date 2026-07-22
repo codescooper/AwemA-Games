@@ -212,7 +212,8 @@ function endDanse(){
 function winRun(){
   state="won";
   const hits=stats.parfait+stats.bien, acc=hits/Math.max(1,hits+stats.miss);
-  if (duel) return duelFinish(acc);
+  if (multiGroup&&window.AWEMA&&AWEMA.multiplayer){ AWEMA.multiplayer.finish({score:score,result:"completed"}); multiGroup=false; duel=null; }
+  else if (duel) return duelFinish(acc);
   const st=acc>=0.95?3:acc>=0.85?2:1;
   let best=0; try{ best=+(localStorage.getItem(BEST_KEY)||0); if (score>best){ best=score; localStorage.setItem(BEST_KEY,String(best)); } }catch(e){}
   document.getElementById("wonStars").textContent="★".repeat(st)+"☆".repeat(3-st);
@@ -224,7 +225,8 @@ function winRun(){
 function loseRun(){
   state="lost";
   try{ const b=+(localStorage.getItem(BEST_KEY)||0); if (score>b) localStorage.setItem(BEST_KEY,String(score)); }catch(e){}
-  if (duel){ const hits=stats.parfait+stats.bien, acc=hits/Math.max(1,hits+stats.miss); return duelFinish(acc); }
+  if (multiGroup&&window.AWEMA&&AWEMA.multiplayer){ AWEMA.multiplayer.finish({score:score,result:"eliminated"}); multiGroup=false; duel=null; }
+  else if (duel){ const hits=stats.parfait+stats.bien, acc=hits/Math.max(1,hits+stats.miss); return duelFinish(acc); }
   document.getElementById("lostTxt").innerHTML=
     `Danse ${danse+1}/3 — score <b>${score}</b>, combo max <b>${maxCombo}</b>.<br>Conseil : écoute le <b>tek</b> aigu — chaque esprit a le sien.`;
   document.getElementById("hud").classList.add("hide");
@@ -232,7 +234,7 @@ function loseRun(){
 }
 
 /* ---- DUEL RYTHMIQUE (multijoueur via /ws/tamtam) : serveur léger, partition seedée partagée, départ synchronisé par t0 serveur ---- */
-let lastProgT=0, duelWs=null;
+let lastProgT=0, duelWs=null, multiGroup=false;
 function closeDuelWs(){ if(duelWs){ try{ duelWs.onclose=null; duelWs.onmessage=null; duelWs.onerror=null; duelWs.close(); }catch(e){} duelWs=null; } }   // neutralise le vieux socket : son onclose ne corrompt pas le duel suivant
 function setDuelStatus(t){ const e=document.getElementById("duelStatus"); if(e) e.textContent=t||""; }
 function dnet(o){ if(duel&&duel.ws&&duel.ws.readyState===1){ try{ duel.ws.send(JSON.stringify(o)); }catch(e){} } }
@@ -281,7 +283,9 @@ function updateOppHUD(m){
   document.getElementById("oppCombo").textContent=(m.cb>1)?("×"+mult):"";
   document.getElementById("oppHearts").textContent="❤".repeat(Math.max(0,m.hp||0));
 }
-function duelEmitProg(){ const now=performance.now(); if(now-lastProgT<150) return; lastProgT=now; dnet({t:"prog", sc:score, cb:combo, hp:hearts}); }
+function duelEmitProg(){ const now=performance.now(); if(now-lastProgT<150) return; lastProgT=now;
+  if(multiGroup&&window.AWEMA&&AWEMA.multiplayer) AWEMA.multiplayer.reportScore({score:score,progress:(danse+Math.max(0,Math.min(1,(nowSec()-startT)/(endT-startT||1))))/DANSES.length});
+  else dnet({t:"prog", sc:score, cb:combo, hp:hearts}); }
 function duelFinish(acc){
   if(!duel||duel.sentFinal) return; duel.sentFinal=true;
   try{ const b=+(localStorage.getItem(BEST_KEY)||0); if(score>b) localStorage.setItem(BEST_KEY,String(score)); }catch(e){}
@@ -459,5 +463,14 @@ requestAnimationFrame(frame);
 (function(){ try{ const b=+(localStorage.getItem(BEST_KEY)||0);
   if (b) document.getElementById("bestTxt").textContent="Record : "+b; }catch(e){} })();
 </script>
+<script src="../shared/awema.js"></script>
+<script>
+window.AWEMA_MULTIPLAYER_ADAPTER={gameId:"tamtam",modes:["score-race"],minPlayers:2,maxPlayers:8,
+getCurrentScore:function(){return score;},getProgress:function(){return(danse+Math.max(0,Math.min(1,(nowSec()-startT)/(endT-startT||1))))/DANSES.length;},
+start:function(c){initAudio();multiGroup=true;duel={ws:null,you:c.you,opp:"Groupe",seed:c.seed>>>0,rng:mulberry32(c.seed>>>0),audioStart:nowSec()+Math.max(.3,(c.startAt-c.serverNow)/1000),started:true,sentFinal:false};startDuelRun();},
+stop:function(reason){if(reason==="network"){multiGroup=false;duel=null;}},onRemoteEvent:function(){},onPlayerJoined:function(){},onPlayerLeft:function(){},
+isFinished:function(){return state==="won"||state==="lost";},getResult:function(){return{score:score,result:state};}};
+</script>
+<script src="../shared/multiplayer.js"></script>
 </body>
 </html>

@@ -1,0 +1,4 @@
+interface:
+  display_name: "AWEMA Mémoire"
+  short_description: "Transmission pédagogique locale et dans Obsidian"
+  default_prompt: "Utilise $awema-memoire pour documenter cette session dans le projet et Obsidian et permettre une reprise sans IA."

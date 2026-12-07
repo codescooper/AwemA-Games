@@ -1,6 +1,6 @@
 # L'Atelier — tutoriel bi-piste (Coding / Vibecoding) & règle de croissance
 
-`engine/atelier.html` est le tutoriel interactif d'AwemA : il apprend à **créer les jeux
+`engine/games/atelier.html` est le tutoriel interactif d'AwemA : il apprend à **créer les jeux
 de la plateforme**, en **deux pistes au choix** (basculables par onglet, à chaque étape) :
 
 - **🧑‍💻 Coding** — pour qui veut **apprendre à coder** : on écrit le vrai JavaScript dans
@@ -10,6 +10,62 @@ de la plateforme**, en **deux pistes au choix** (basculables par onglet, à chaq
 
 Mono‑fichier, 100 % local/hors‑ligne, mentor « Awa », XP/badges, progression `localStorage`
 (`awema_atelier_v1`, qui retient aussi la piste choisie). Aucune dépendance.
+
+## Brouillons et retours ciblés (13 novembre 2026)
+
+Le code saisi est conservé séparément de la progression dans `awema_atelier_drafts_v1` :
+
+```json
+{
+  "version": 1,
+  "current": { "id": "b3", "track": "vibe" },
+  "lessons": { "b3": { "code": "print(1);", "vibe": "" } }
+}
+```
+
+Un texte vide est un vrai brouillon, pas une absence de travail. `input`, l'indentation Tab,
+le lancement, la solution et les changements de leçon/piste sauvegardent le code. Le retour
+dans une leçon et le rechargement reprennent le brouillon ; une piste ne remplace pas l'autre.
+La clé de progression et le crédit XP unique sont conservés sans migration destructive.
+
+Réinitialiser demande confirmation si le code diffère du starter et ne remplace que la
+leçon/piste courante. Si le stockage est bloqué ou saturé, les brouillons restent disponibles
+dans l'onglet et un état de sauvegarde l'indique. Fermer/recharger cet onglet peut alors les
+perdre ; ce repli n'est pas une sauvegarde disque. `file://`, localhost et le site public
+ont des stockages distincts ; aucune synchronisation entre appareils n'est ajoutée.
+
+Les `check(api)` retournent toujours un booléen. Ils utilisent `verify(api, ...règles)` :
+
+```js
+check: a => verify(a,
+  [a.logs.includes("36"), "Le total 36 est affiché.",
+   "Le total 36 manque. Vérifie le calcul et son affichage."])
+```
+
+Chaque règle contient la condition, le message de réussite et le message d'échec. `verify`
+alimente `api.criteria` avec `{ok, message}` ; ces mêmes conditions donnent le verdict,
+la liste des critères et la première correction suggérée par Awa. Il n'y a pas de second
+diagnostic approximatif indépendant. Pour une animation, la validation attend la première
+image ; un changement de leçon ou un nouveau lancement invalide la vérification précédente.
+Les erreurs dans les callbacks d'animation, clic et clavier sont également affichées.
+
+Ces retours décrivent les critères de l'exercice, pas une analyse complète de JavaScript.
+Les anciens checks structurels par regex restent limités (commentaires, chaînes, solutions
+équivalentes non reconnues). Ils ne sont pas transformés en analyse sémantique ni en outil
+anti-triche par ce lot. Le code lancé via `new Function` n'est pas isolé de l'origine web.
+
+### Vérification reproductible
+
+```powershell
+node tools/check.mjs
+npx playwright test tests/atelier.spec.mjs --workers=2
+npm run smoke
+```
+
+La suite versionnée couvre brouillons, reload, pistes, reset annulable, migration des XP,
+stockage indisponible/corrompu, diagnostics partiels, première image, erreurs de callback,
+navigation pendant validation, solutions du cours et usage local `file://`. Les captures
+des trois tailles d'écran sont produites dans `test-results/`.
 
 ## Comment c'est construit
 - `COURSE` = modules → leçons. **Chaque leçon** porte un `concept` commun + deux sous‑objets
@@ -58,8 +114,8 @@ l'Atelier (module `jeux`). Pour chaque nouveau jeu :
 Un **gabarit copier‑coller** complet vit en commentaire en tête du `<script>` de
 `engine/atelier.html` (là où on édite).
 
-## Vérifier avant de livrer (sans navigateur)
-La preview locale (`server.ps1`) se **fige sur les grosses pages** → on vérifie en **Node** :
+## Vérifications complémentaires sans navigateur
+Les vérifications Node restent utiles, mais ne remplacent pas les tests navigateur ci-dessus :
 1. **Syntaxe** : compiler le `<script>` inline (`new vm.Script(code)`).
 2. **Structure** : extraire `COURSE`, vérifier que chaque leçon a `coding` + `vibecoding`
    (champs requis) et que chaque `check` rend un booléen sans jeter.
@@ -68,4 +124,4 @@ La preview locale (`server.ps1`) se **fige sur les grosses pages** → on vérif
    (→ `check` doit être **faux**). C'est ce qui prouve que chaque exercice est réel et que le
    `check` correspond bien à sa solution.
 
-*(Les scripts de vérif sont jetables : on les recrée au besoin, on ne les commite pas.)*
+Conserver les régressions utiles dans la suite versionnée plutôt que dans un scratchpad jetable.
